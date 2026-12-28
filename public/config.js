@@ -12,7 +12,7 @@ window.PLAYREALM = {
   stripePortalLink: '',
 
   // Address shown on the site for member questions / 客服邮箱
-  supportEmail: '',
+  supportEmail: 'info@aimpressive.com',
 
   // Legal name of the company that sells the membership / 收款公司的正式名称
   companyName: 'AIMPRESSIVE INC',
