@@ -15,8 +15,5 @@ window.PLAYREALM = {
   supportEmail: 'info@aimpressive.com',
 
   // Legal name of the company that sells the membership / 收款公司的正式名称
-  companyName: 'AIMPRESSIVE INC',
-
-  // Site colours / 网站配色: 'orange' 橙灰, 'blue' 深蓝珊瑚, 'plum' 莓紫粉, 'white' 白底苹果红
-  look: 'orange'
+  companyName: 'AIMPRESSIVE INC'
 }

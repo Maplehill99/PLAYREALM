@@ -118,7 +118,9 @@ let c=colors[k],shape=k==='orange'?'<circle cx="50" cy="58" r="38"/>':'<path d="
 return '<svg viewBox="0 0 100 100"><radialGradient id="'+k+'" cx="33%" cy="27%" r="76%"><stop stop-color="'+c[0]+'"/><stop offset=".55" stop-color="'+c[1]+'"/><stop offset="1" stop-color="'+c[2]+'"/></radialGradient><g fill="url(#'+k+')">'+shape+'</g><path d="M50 32Q51 17 40 9" stroke="#704222" fill="none" stroke-width="6" stroke-linecap="round"/>'+leaf+'<path d="M23 52Q24 42 33 39" stroke="#fff" opacity=".65" stroke-width="6" fill="none" stroke-linecap="round"/></svg>'}
 function add(k,x,y){let b=document.createElement('button');b.className='item '+k;b.ariaLabel={apple:'Red apple',orange:'Orange',green:'Green apple',leaf:'Falling leaf'}[k];b.innerHTML=art(k);b.style.left=x*100+'%';b.style.top=y*100+'%';b.k=k;b.heat=0;b.onclick=()=>{if(!cam)hit(b)};items.push(b);field.append(b)}
 function hint(t){el('hint').textContent=t}
-function guide(){hint(round?'Pick only the red apple!':(cam?'Hold a hand on the fruit':'Click or tap the glowing fruit')+' · Let leaves fall')}
+function invite(){return 'Reach out to pick an '+(total%3===1?'orange!':'apple!')}
+const HOLD=' Hold your hand on it.'
+function guide(){hint(round?'Pick only the red apple!':cam?invite()+(total?' · Let leaves fall':HOLD):'Click or tap the glowing fruit · Let leaves fall')}
 function score(){const s=Math.max(0,Math.ceil(timeLeft/1000));shownSec=s;el('score').textContent=round?'Bonus +'+bonus:total+' picked · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function spawn(closer=false){clear();score();guide();age=delay=feedback=0;let side=total%2?1:-1
 if(round){let left=!!(bonus%2),l=cam?.5-Math.max(.15,span(0)*.7):.27,r=cam?.5+Math.max(.15,span(1)*.7):.73;add('apple',left?l:r,.49);add('green',left?r:l,.49);return}

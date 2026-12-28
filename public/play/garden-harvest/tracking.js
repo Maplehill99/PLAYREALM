@@ -111,7 +111,7 @@ function nextStep(v){
  ext[step]=clamp(v,.45,3);tone(523+step*80);step++;stepTime=0;peak=0;resetHold();if(step===3)ready()
 }
 function ready(){
- step=3;gain=[Math.min(.285,.42/ext[0]),Math.min(.285,.42/ext[1]),Math.min(.31,.37/ext[2])];resetHold();resetUI();el('handpause').hidden=false;el('skip').hidden=true;lastCue='';spawn();say('All set. Hold a hand on the fruit to pick it. Let the leaves fall.')
+ step=3;gain=[Math.min(.285,.42/ext[0]),Math.min(.285,.42/ext[1]),Math.min(.31,.37/ext[2])];resetHold();resetUI();el('handpause').hidden=false;el('skip').hidden=true;lastCue='';spawn();say(invite()+HOLD)
 }
 function select(lists,aspect){
  let best=null,quality=-Infinity

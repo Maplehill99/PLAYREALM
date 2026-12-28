@@ -4,12 +4,6 @@
   const https = u => { try { return new URL(u).protocol === 'https:' } catch { return false } }
   const all = (sel, fn) => document.querySelectorAll(sel).forEach(fn)
 
-  const LOOKS = { orange: '橙灰', blue: '深蓝', plum: '莓紫', white: '白底红' }
-  function showLook(key) {
-    document.documentElement.dataset.look = key
-    all('#draft [data-look]', b => b.setAttribute('aria-pressed', b.dataset.look === key))
-  }
-
   // Links to sections of the old home page now lead to the classic games
   if ($('orchard') && ['#adrenaline', '#wellness'].includes(location.hash)) location.replace('games.html' + location.hash)
 
@@ -20,22 +14,11 @@
     const todo = [!https(C.stripePaymentLink) && 'Stripe 付款链接', !https(C.stripePortalLink) && '管理会员链接', !C.supportEmail && '客服邮箱', !C.companyName && '公司名称'].filter(Boolean)
     text.textContent = '初稿' + (todo.length ? '，还缺：' + todo.join('、') : '，资料已填齐')
     bar.append(text)
-    const looks = document.createElement('div'); looks.append('配色：')
-    for (const k in LOOKS) {
-      const b = document.createElement('button')
-      b.type = 'button'; b.id = 'look-' + k; b.dataset.look = k; b.textContent = LOOKS[k]
-      b.onclick = () => { showLook(k); try { sessionStorage.setItem('playrealm.look', k) } catch {} }
-      looks.append(b)
-    }
-    bar.append(looks)
     const reset = document.createElement('button')
     reset.type = 'button'; reset.id = 'reset-trial'; reset.textContent = '重置 Tai Chi 免费体验'
     reset.onclick = () => { try { localStorage.removeItem('playrealm.taichi.free'); localStorage.removeItem('playrealm.member') } catch {} reset.textContent = '已重置' }
     bar.append(reset)
     document.body.prepend(bar)
-    let look = C.look
-    try { look = sessionStorage.getItem('playrealm.look') || look } catch {}
-    showLook(LOOKS[look] ? look : 'orange')
   }
 
   // Payment and account links. Without a link the button explains itself and charges nothing.
@@ -61,6 +44,9 @@
   // The three apples in the picture can be picked
   const orchard = $('orchard')
   if (orchard) {
+    // Touch screens tap, computers click
+    const invite = `Try it! ${matchMedia('(hover: none)').matches ? 'Tap' : 'Click'} an apple to pick it.`
+    $('count').textContent = invite
     const apple = id => `<svg viewBox="0 0 100 100" aria-hidden="true"><radialGradient id="${id}" cx="33%" cy="27%" r="76%"><stop stop-color="#ff9f67"/><stop offset=".55" stop-color="#ed3122"/><stop offset="1" stop-color="#9f0e18"/></radialGradient><path fill="url(#${id})" d="M50 30C14 11 -3 50 22 85Q32 99 50 93Q69 99 79 84C103 45 84 12 50 30"/><path d="M50 32Q51 17 40 9" stroke="#704222" fill="none" stroke-width="6" stroke-linecap="round"/><path d="M51 28Q56 2 86 7Q78 34 51 28" fill="#448a2b"/><path d="M23 52Q24 42 33 39" stroke="#fff" opacity=".65" stroke-width="6" fill="none" stroke-linecap="round"/></svg>`
     const spots = [[20, 42], [46, 22], [66, 45]]
     let picked = 0
@@ -77,7 +63,7 @@
       orchard.append(b)
     })
     $('again').onclick = () => {
-      picked = 0; $('cheer').hidden = true; $('count').hidden = false; $('count').textContent = 'Click the apples to pick them'
+      picked = 0; $('cheer').hidden = true; $('count').hidden = false; $('count').textContent = invite
       all('#orchard .in-basket', q => { q.disabled = false; q.classList.remove('in-basket') })
     }
   }
