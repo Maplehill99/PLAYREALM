@@ -27,8 +27,7 @@ p{margin:0;max-width:62ch}a{color:inherit}img{display:block;max-width:100%;heigh
 /* header */
 .top{background:var(--top);color:var(--on-top)}
 .top .in{display:flex;align-items:center;gap:6px 28px;padding-block:14px;flex-wrap:wrap}
-.logo{display:flex;align-items:center;gap:9px;font:400 27px/1 Caprasimo,Georgia,serif;text-decoration:none;margin-right:auto}
-.logo span{background:#fff;border-radius:50%;padding:6px;display:grid}.logo svg{width:26px;height:26px}
+.logo{display:block;margin-right:auto}.logo svg{display:block;height:46px;width:auto}
 nav{display:flex;flex-wrap:wrap;gap:0 22px}nav a{font-weight:500;font-size:17px;text-decoration:none;min-height:44px;display:flex;align-items:center}nav a:hover,footer a:hover{text-decoration:underline}
 /* hero */
 .hero h1 span{display:block;color:var(--hl)}.hero .note{font-size:17px;margin:22px 0 0}
@@ -87,8 +86,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:center}footer n
 @media(max-width:860px){body{font-size:17px}.hero,.deal,.faq,.thanks{grid-template-columns:minmax(0,1fr)}.hero .say{padding:34px 20px 38px}.hero p{font-size:18px}#orchard{min-height:360px}.next,ol.how{grid-template-columns:minmax(0,1fr)}.how li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:0 18px}.how li .ic{grid-row:span 2;margin:0}}
 @media(max-width:640px){.games{grid-template-columns:minmax(0,1fr)}nav{gap:0 18px}.top .in{padding-block:10px 4px}.logo{flex-basis:100%}.hero .btn{width:100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.l1{fill:var(--mark)}.tick{fill:none;stroke:var(--mark);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
-.logo b{font-weight:400}.logo sup{font:500 13px/1 Lexend,Verdana,sans-serif;vertical-align:9px;margin-left:2px}
+.tick{fill:none;stroke:var(--mark);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 /* classic games */
 .classic{margin-top:32px;max-width:none}.classic a{font-weight:600}#classic{background:var(--tint)}#classic .lead{margin-top:16px;font-size:20px}#classic h2{font-size:clamp(24px,2.4vw,30px)}.about p{margin-top:16px}
 @media(max-width:860px){.deal>div:first-child{display:contents}.deal>div:first-child>p{margin:0}.ticket{order:1}#members{order:2;margin-top:0}}
