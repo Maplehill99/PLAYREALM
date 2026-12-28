@@ -1336,7 +1336,7 @@ bindDebug();
 requestAnimationFrame(loop);
 
 /* ---------- Website only: free session ---------- */
-// One full session is free. After that, this browser needs to have opened the member page (welcome.html).
+// One session is free. After that, this browser needs to have opened the member page (welcome.html).
 // This is a friendly reminder, not a lock: clearing browser data starts over. A real check needs member accounts.
 {
   const read = k => { try { return localStorage.getItem(k) } catch { return null } }
@@ -1355,7 +1355,7 @@ requestAnimationFrame(loop);
 
   const note = document.createElement('p')
   note.id = 'free-note'; note.style.cssText = 'font-size:18px;font-weight:700;margin:10px 0 0;text-align:center'
-  const label = () => { note.textContent = member() ? 'Member access' : used() ? '' : 'Your first full session is free' }
+  const label = () => { note.textContent = member() ? 'Member access' : used() ? 'Free session used' : 'Your first session is free' }
   document.querySelector('.choices').append(note); label()
 
   const play = begin
@@ -1363,11 +1363,12 @@ requestAnimationFrame(loop);
     if (used() && !member()) { gate.classList.remove('hidden'); gate.querySelector('a').focus(); return }
     return play(...args)
   }
-  const phase = goPhase
-  goPhase = function (p) {
-    // Leaving early keeps the free session. Reaching the last movement uses it.
-    if (p === 'results' && S.formIdx >= S.forms.length - 1) { try { localStorage.setItem('playrealm.taichi.free', 'used') } catch {} label() }
-    return phase(p)
+  // Finishing the first movement uses the free session, so quitting or reloading later doesn't bring it back.
+  // The session under way always carries on to its end.
+  const next = nextForm
+  nextForm = function (now) {
+    next(now)
+    if (S.formIdx === 1) { try { localStorage.setItem('playrealm.taichi.free', 'used') } catch {} label() }
   }
 }
 </script>
