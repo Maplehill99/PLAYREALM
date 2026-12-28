@@ -394,7 +394,7 @@ export default function VegasRunGame() {
       
       {/* --- HUD --- */}
       <header className="h-16 flex items-center justify-between px-6 bg-black/50 backdrop-blur-md z-30 shrink-0 border-b border-white/10">
-        <Link href="/" className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors group">
+        <Link href="/games" prefetch={false} className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors group">
           <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
           <span className="font-mono text-sm tracking-wider">EXIT</span>
         </Link>

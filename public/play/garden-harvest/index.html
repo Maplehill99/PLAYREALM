@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="../../assets/icon.svg"><title>Garden Harvest · PlayRealm</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#b9e3f4 url(garden.webp) center center/cover no-repeat;color:#163f2a;font:600 20px "Trebuchet MS",Arial,sans-serif;height:100dvh;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;background:#fffbee;border:none;display:inline-flex;justify-content:center;align-items:center;gap:10px;border-radius:50px;min-height:54px;padding:10px 21px;box-shadow:0 3px 0 #563f2038,0 4px 15px #372a141c;touch-action:manipulation}
+button:hover{filter:brightness(1.055);transform:translateY(-2px)}button:active{transform:translateY(2px)}button:focus-visible{outline:5px solid #1850bc;outline-offset:4px}svg{width:1.28em;height:1.28em;flex:none;vertical-align:middle}
+header{position:absolute;inset:0 0 auto;display:flex;align-items:center;padding:clamp(12px,3vw,38px);gap:14px;z-index:4;pointer-events:none}header>*{pointer-events:auto}
+#brand,#score{margin-right:auto;display:flex;align-items:center;padding:10px 19px;gap:8px;border-radius:40px;background:#fffbee;box-shadow:0 3px 12px #372a1428;font:bold 27px Georgia;letter-spacing:-1px}
+#sound{width:55px;padding:0;font-size:23px}
+main{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto;padding:96px 12px 50px;text-align:center}
+h1{font:1000 clamp(49px,min(8.6vw,13vh),140px)/1.1 Georgia,serif;letter-spacing:-.035em;margin:0 0 .33em;color:#19482d;-webkit-text-stroke:.095em #fff9dc;paint-order:stroke fill;filter:drop-shadow(0 .044em 0 #bda874) drop-shadow(0 .04em .045em #3c301941)}
+.card,dialog{background:#fffbec;border-radius:32px;padding:26px;width:min(450px,94vw);box-shadow:0 6px 0 #dec89b,0 14px 35px #3b260e40;border:3px solid #fffef7;text-align:center;color:inherit}
+.switch{display:flex;background:#eeeada;border-radius:40px;padding:5px;margin-bottom:21px;gap:3px}
+.switch button{flex:1;padding:8px 0;background:transparent;box-shadow:none;min-height:52px}
+.switch [aria-pressed=true]{background:#d7ebc5;color:#154a2a;box-shadow:0 0 0 2px #368354}
+.big{display:flex;width:100%;min-height:70px;font-size:24px;font-weight:bold;background:#237645;color:white;box-shadow:0 5px 0 #104629}
+.secondary{display:flex;width:100%;margin-top:19px;border:2px solid #9eaf94;box-shadow:0 3px #dbd9be;min-height:62px}
+small{font-size:16px;display:block;margin-top:20px;color:#47604a;font-weight:500}
+dialog{margin:auto;font-size:20px;line-height:1.45;font-weight:500}dialog::backdrop{background:#112c2382}h2{font:bold 37px Georgia;margin:0}dialog p{margin:16px auto 24px}dialog button{font-weight:bold}
+[hidden]{display:none!important}
+#field{overflow:hidden;position:absolute;inset:0;background:#fff9d82b;touch-action:none}#hint{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);background:#fffbec;padding:14px 22px;border-radius:28px;text-align:center;width:max-content;max-width:96%;box-shadow:0 3px 12px #442f1533;pointer-events:none}
+.item{position:absolute;transform:translate(-50%,-50%)!important;width:clamp(96px,17vmin,175px);aspect-ratio:1;padding:5px;background:#fff8deda;border:5px solid white;box-shadow:0 0 0 4px #ffcc43,0 7px 22px #4c30185c;animation:appear .32s ease-out}
+.item svg{width:100%;height:100%;filter:drop-shadow(0 4px 3px #5d331d42)}.item:hover{background:#fffbee}.leaf{width:clamp(64px,10vmin,110px);background:none;box-shadow:none;border:0}
+@keyframes appear{from{opacity:.2;scale:.8}}.pop{position:absolute;pointer-events:none;color:#fff;font-size:40px;text-shadow:0 2px 5px #254328;-webkit-text-stroke:5px #215a31;paint-order:stroke fill;animation:fly .8s both}
+@keyframes fly{from{transform:translate(-50%,-50%)}to{transform:translate(-50%,-170%);opacity:0}}
+video{position:absolute;bottom:12px;left:12px;width:16vw;border-radius:18px;transform:scaleX(-1);opacity:.85;pointer-events:none}
+@media(max-width:660px){header{gap:8px;font-size:16px}header button,#score,#brand{min-height:48px;padding:8px 13px}#score,#brand{font-size:20px}#sound{width:48px}h1{font-size:clamp(54px,16vw,86px);line-height:.97;max-width:6em;margin-bottom:26px}.card{padding:19px;max-width:390px}.big{font-size:21px}.secondary,.switch button,#hint{font-size:18px}#hint{bottom:4%;width:92%}video{bottom:16%;width:22vw}}
+@media(max-height:640px){main{justify-content:safe center;padding:80px 10px 25px}header{padding:10px}h1{font-size:9vh;max-width:none}.card{padding:14px}.switch{margin-bottom:12px}.big,.secondary,.switch button{min-height:46px;font-size:18px}.secondary,small{margin-top:12px}.item{width:20vmin}.leaf{width:13vmin}#hint{bottom:1%;font-size:16px;padding:10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.palm{position:absolute;z-index:2;pointer-events:none;transform:translate(-50%,-50%);width:clamp(48px,8vmin,82px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#ffdc33 var(--arc,0deg),#047875 0deg);box-shadow:0 0 0 3px white,0 4px 13px #19351780}
+.palm:last-of-type{background:conic-gradient(#ffdc33 var(--arc,0deg),#b74712 0deg)}
+.palm svg{width:79%;height:79%;background:white;border-radius:50%;padding:10%;fill:#184b3b}
+.palm:last-of-type svg{transform:scaleX(-1)}
+.near{background:#ffed88!important;box-shadow:0 0 0 7px gold,0 0 36px 14px #fffbd7}
+#skip{position:absolute;top:16%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:18px;min-height:46px}
+#handpause{position:absolute;left:87%;top:74%;transform:translate(-50%,-50%)!important;width:clamp(92px,15vmin,130px);aspect-ratio:1;flex-direction:column;gap:2px;padding:6px;font-size:19px;opacity:.94}
+.hot{outline:6px solid #ffcf24;outline-offset:3px}dialog .palm{position:fixed;z-index:9}
+#debug{position:fixed;left:12px;top:100px;z-index:9;margin:0;padding:10px 14px;border-radius:12px;background:#112c23e6;color:#fff;font:15px/1.5 monospace;white-space:pre;pointer-events:none}
+#hint{z-index:3}#reset{margin-top:16px}
+#testAudio{display:flex;justify-content:center;margin:12px auto 0;padding:8px 20px;font-size:18px;min-height:42px;background:#fffbed;color:#124634;border:1px solid #88a18a;border-radius:34px;box-shadow:none}
+ #audioAlert{position:fixed;left:50%;transform:translateX(-50%);top:15%;z-index:60;background:#fff5da;color:#164135;font-size:18px;padding:14px;border-radius:30px}
+ #audioAlert[hidden]{display:none!important}
+</style><button id="audioAlert" hidden>Sound blocked · Tap to retry</button>
+<header><a id="brand" href="../../index.html" style="display:flex;align-items:center;gap:9px;margin-right:auto;padding:8px 20px 8px 14px;min-height:50px;border-radius:40px;background:#fff;color:#343434;font:700 19px/1.2 Arial,sans-serif;letter-spacing:0;text-decoration:none;text-shadow:none;box-shadow:0 2px 10px #34343433"><svg aria-hidden="true" viewBox="212 194 600 600" style="width:28px;height:28px;stroke:none"><path fill="#f58232" fill-rule="evenodd" d="M512 218L753 350V630L512 770L272 630V350ZM323 605L368 630V410L512 332L655 410V450L562 519L702 597V385L512 276L323 385ZM420 440L512 388L598 438L420 545ZM420 605L512 548L650 630L512 711L420 660Z"/></svg>PlayRealm home</a><div id="score" hidden></div><button id="sound" aria-label="Mute sound"></button><button id="help"></button></header>
+<main id="home"><h1>Garden Harvest</h1><div class="card"><div class="switch" role="group" aria-label="Choose your position"><button id="seat" aria-pressed="true"></button><button id="stand" aria-pressed="false"></button></div><button class="big" id="camera"></button><button class="secondary" id="tap"></button><button id="testAudio">Test sound</button><small id="privacy"></small></div></main>
+<section id="field" hidden><video muted playsinline hidden></video><span class="palm" hidden><svg viewBox="0 0 32 32"><path d="M6 17V7a2 2 0 0 1 4 0v8h1V4a2 2 0 0 1 4 0v11h1V3a2 2 0 0 1 4 0v12h1V6a2 2 0 0 1 4 0v13l3-4q4-2 3 2l-7 11Q10 36 6 22Z"/></svg></span><span class="palm" hidden><svg viewBox="0 0 32 32"><path d="M6 17V7a2 2 0 0 1 4 0v8h1V4a2 2 0 0 1 4 0v11h1V3a2 2 0 0 1 4 0v12h1V6a2 2 0 0 1 4 0v13l3-4q4-2 3 2l-7 11Q10 36 6 22Z"/></svg></span><button id="handpause" hidden></button><button id="skip" hidden>Skip setup</button><div id="hint" role="status"></div></section>
+<dialog><h2></h2><p></p><button class="big" id="yes"></button><button class="secondary" id="no"></button><button id="reset" hidden>Reset reach</button></dialog><pre id="debug" hidden></pre><script src="tracking.js?v=3.1"></script>
+<script src="game.js?v=3.1.1"></script></html>
