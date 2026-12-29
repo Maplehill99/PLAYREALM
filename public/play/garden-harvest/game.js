@@ -11,6 +11,7 @@ let timeLeft=0,shownSec=-1,pending=false,angle=0,handUI=false,idleTimer
 let standing=false,sound=true,ctx,live=false,cam=false,session=0,total,bonus,round,reach,times,age,delay,items=[],last=0,clock=0,prev,feedback
 function mode(v){standing=v;el('seat').setAttribute('aria-pressed',!v);el('stand').setAttribute('aria-pressed',v)}
 el('seat').onclick=()=>mode(false);el('stand').onclick=()=>mode(true)
+if(query.get('pose')==='standing')mode(true) // chosen on the PlayRealm home page
 function createSound(){
  const music=new Audio('background.wav'),check=new Audio('check.wav'),test=document.getElementById('testAudio'),alert=document.getElementById('audioAlert')
  music.loop=true;music.preload=check.preload='auto';music.volume=.85

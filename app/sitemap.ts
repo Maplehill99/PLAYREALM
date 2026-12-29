@@ -3,7 +3,9 @@ import type { MetadataRoute } from "next";
 const paths = [
   "/",
   "/games",
+  "/play/tai-chi-flow/index.html",
   "/play/garden-harvest/index.html",
+  "/play/rhythm-pong/index.html",
   "/games/bubble-realm",
   "/games/vegas-run",
 ];

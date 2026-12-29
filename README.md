@@ -4,14 +4,19 @@ Next.js project hosted on Vercel. Merging to `main` updates the live site.
 
 | Address | Source |
 | --- | --- |
-| `/` | `public/index.html` |
+| `/` | `public/index.html`, `home.css`, `home.js` |
 | `/games` (Classic Games) | `public/games.html` |
 | `/games/bubble-realm`, `/games/vegas-run` | `app/games/` |
-| `/play/garden-harvest/`, `/play/tai-chi-flow/` | `public/play/` |
+| `/play/tai-chi-flow/`, `/play/garden-harvest/`, `/play/rhythm-pong/` | `public/play/` |
 | Hand-tracking library and model | `public/shared/vision/` |
 
-Payment links, support email, company name and the draft switch are all in
-`public/config.js`. Set `draft: false` before the site goes live.
+`/` opens outside the castle; `/#games` opens in the courtyard. The games link back
+to `/#games` and accept `?pose=seated` or `?pose=standing`.
+
+Everything is free for now. The version with the $3.99 membership (Stripe links,
+member page, one free Tai Chi Flow session) is commit `7d5ce71`.
+
+Support email and company name are in `public/config.js`.
 
 ```bash
 npm install
