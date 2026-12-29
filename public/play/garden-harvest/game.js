@@ -141,7 +141,8 @@ let p=document.createElement('div');p.className='pop';p.style.left=b.style.left;
 tone(659);tone(880,.45,.05,.1);clear()
 if(round){bonus++;delay=420}else{total++;times.push(age);if(times.length>5)times.shift();let avg=times.reduce((a,b)=>a+b)/times.length;reach=Math.max(.15,Math.min(.315,reach+(avg<2300?.018:avg>4200?-.04:0)));delay=740;if(total%BONUS_EVERY===0){pending=true;delay=2800}}
 score();hint(pending?'Great picking! Get ready for red apples.':'Nicely picked!');if(pending)say('Great picking! Now pick only the red apples.')}
-function finish(){gameAudio.pause();clear();live=false;const withCam=cam;el('handpause').hidden=true;if(!cam)stop();[392,523,659,784].forEach((n,i)=>tone(n,.8,.06,i*.15));modal('Well done!',(total?'You picked <b>'+total+(total===1?' fruit':' fruits')+'</b>':'Thanks for moving with us today')+(bonus?' and earned <b>'+bonus+' bonus '+(bonus===1?'point':'points')+'</b>':'')+'.<br>Rest your arms and enjoy your harvest.','Play again',()=>withCam&&video.srcObject?start(true):el(withCam?'camera':'tap').click(),'Return home',home)
+function finish(){const points=Players.award('garden-harvest',total*20+bonus*10) // website points
+gameAudio.pause();clear();live=false;const withCam=cam;el('handpause').hidden=true;if(!cam)stop();[392,523,659,784].forEach((n,i)=>tone(n,.8,.06,i*.15));modal('Well done!',(total?'You picked <b>'+total+(total===1?' fruit':' fruits')+'</b>':'Thanks for moving with us today')+(bonus?' and <b>'+bonus+' bonus '+(bonus===1?'apple':'apples')+'</b>':'')+'.<br>Rest your arms and enjoy your harvest.'+(points&&'<br><br>'+points),'Play again',()=>withCam&&video.srcObject?start(true):el(withCam?'camera':'tap').click(),'Return home',home)
 handDialog();say('Well done! '+(total?'You picked '+total+(total===1?' fruit. ':' fruits. '):'')+'Rest your arms.')
 if(withCam)idleTimer=setTimeout(()=>{stop();$('#handnote')?.remove()},90000)} // camera off if nobody chooses
 let sample=0

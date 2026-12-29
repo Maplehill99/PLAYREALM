@@ -333,7 +333,8 @@ function results(){
  music.stop();go('results');P={demo:true,returns:0,far:.5};const m=S.log.map(l=>l.metrics_json),sum=k=>m.reduce((n,l)=>n+l[k],0),best=Math.max(0,...m.map(l=>l.max_rally_streak)),balls=sum('balls'),on=balls?Math.round(m.reduce((n,l)=>n+(l.beat_sync_accuracy||0)*l.balls,0)/balls*100):0,sec=sum('active_seconds'),returns=sum('total_returns'),points=sum('points'),golds=sum('golden_returns')
  $('.stats').innerHTML='<div><b>'+best+'</b>longest rally</div><div><b>'+on+'%</b>on the beat</div><div><b>'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'</b>active time</div>'
  let record=false;try{const k='playrealm.rp.best.'+tierName,old=+localStorage.getItem(k)||0;if(best>old){localStorage.setItem(k,best);record=old>0}}catch{}
- $('.sum').innerHTML=returns+(returns===1?' return':' returns')+' · '+points+' points'+(golds?' · '+golds+(golds===1?' golden ball':' golden balls'):'')+(record?'<br><span class="best">Your longest rally so far!</span>':'')
+ const saved=Players.award('rhythm-pong',points) // website points
+ $('.sum').innerHTML=returns+(returns===1?' return':' returns')+' · '+points+' points'+(golds?' · '+golds+(golds===1?' golden ball':' golden balls'):'')+(record?'<br><span class="best">Your longest rally so far!</span>':'')+(saved&&'<br>'+saved)
  $('#results .report').hidden=!S.cam;el('other').hidden=S.mix;cheer();say('What a great rally! You sent the ball back '+returns+(returns===1?' time.':' times.')+' Rest your arms.');S.doneAt=performance.now()
 }
 el('again').onclick=()=>{unlock();first()};el('other').onclick=()=>{unlock();choose((S.song+1)%3);first()};el('end').onclick=home

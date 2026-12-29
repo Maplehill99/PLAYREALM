@@ -177,7 +177,7 @@ header strong{font-size:22px;gap:4px}header strong svg{width:32px}nav button,#fu
 <div id="scr-results" class="screen hidden">
   <div class="panel">
     <h1>Your session</h1>
-    <p id="res-line">You moved with calm and care today.</p>
+    <p id="res-line">You moved with calm and care today.</p><p id="res-points"></p>
     <div class="stats" id="res-stats"></div>
     <button class="btn dwell" id="btn-again"><span class="fill"></span>Play Again</button>
     <button class="btn secondary dwell" id="btn-mode"><span class="fill"></span>Home</button>
@@ -210,6 +210,7 @@ header strong{font-size:22px;gap:4px}header strong svg{width:32px}nav button,#fu
   <div id="dbg-game">—</div>
 </div>
 
+<script src="../../shared/players.js"></script>
 <script type="module">
 /* =====================================================================
    PlayRealm® TaiChiFlow Balance — hand-feel validation prototype (game_02)
@@ -870,7 +871,7 @@ function updateHud() {
   $("hud-qi").textContent = `Leaves · ${S.M.reps}`;
 }
 
-let lastMetrics = null;
+let lastMetrics = null, sitePoints = "";
 function finishSession() {
   const M = S.M, dur = Math.round((performance.now() - S.started) / 1000);
   const follow = M.t ? M.acc / M.t : 0;
@@ -894,6 +895,7 @@ function finishSession() {
     }
   };
   console.log("[PlayRealm] session payload", lastMetrics);
+  sitePoints = Players.award("tai-chi-flow", M.reps * 50);   // website points
   goPhase("results");
 }
 
@@ -901,6 +903,7 @@ function stars(v) { const n = v >= 0.85 ? 5 : v >= 0.7 ? 4 : v >= 0.55 ? 3 : v >
 function renderResults() {
   const m = lastMetrics; if (!m) return;
   const j = m.metrics_json;
+  $("res-points").innerHTML = sitePoints;
   const mins = `${Math.floor(m.duration_seconds / 60)}:${String(m.duration_seconds % 60).padStart(2, "0")}`;
   $("res-line").textContent = j.reps_completed ? "Well done. Each bamboo leaf marks a completed movement." : "Thank you for taking a moment to move.";
  const stats=[["Time",mins],["Bamboo leaves",j.reps_completed],["Harmony",m.score+" / 100"],["Follow the light",Math.round(j.avg_tracking_accuracy*100)+"%"],

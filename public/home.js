@@ -67,17 +67,15 @@
   document.querySelectorAll('[data-pose]').forEach(b => { b.onclick = () => { pose = b.dataset.pose; save('playrealm.pose', pose); showPose() } })
   showPose()
 
-  // ---------- days played this week, Sunday to Saturday, kept in this browser only ----------
+  // ---------- days played this week, Sunday to Saturday, kept for each player ----------
   const key = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
   function week() {
     const now = new Date(), today = key(now)
     const days = [...Array(7)].map((_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + i))
-    let done = []
-    try { done = JSON.parse(read('playrealm.days')) || [] } catch {}
-    done = days.map(key).filter(d => done.includes(d))
+    const saved = Players.days(), done = days.map(key).filter(d => saved.includes(d))
     return { today, days, done }
   }
-  function mark(day, on) { const { done } = week(); save('playrealm.days', JSON.stringify(on ? [...new Set([...done, day])] : done.filter(d => d !== day))) }
+  function mark(day, on) { const { done } = week(); Players.setDays(on ? [...new Set([...done, day])] : done.filter(d => d !== day)) }
   function showWeek() {
     const { today, days, done } = week(), box = $('week')
     const label = document.createElement('span'); label.textContent = 'This week'
@@ -91,11 +89,67 @@
     }), count)
   }
   showWeek()
-  addEventListener('pageshow', showWeek) // also after coming back from a game
   document.addEventListener('click', e => { if (e.target.closest('a[href*="play/"]:not([data-play])')) mark(week().today, true) })
 
+  // ---------- players ----------
+  const board = $('board'), box = $('start'), nameField = $('name-field'), nameBox = $('name')
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e }
+  const button = (text, act, cls) => { const b = el('button', text, cls); b.type = 'button'; b.onclick = act; return b }
+  const games = {}
+  document.querySelectorAll('[data-play]').forEach(a => { games[a.dataset.play] = a.closest('.door').querySelector('h2').textContent })
+  let typing = false, asking = '' // a new name is being typed; the player whose removal is being confirmed
+
+  function showPlayers() {
+    const now = Players.current(), all = Players.all(), who = $('who')
+    who.replaceChildren(...(now ? [el('span', now.name), el('b', Players.num(Players.total(now)) + ' points')] : [el('span', all.length ? 'Choose a player' : 'Add your name')]))
+    // the list of points
+    $('list').replaceChildren(...all.map((p, i) => {
+      const li = el('li'), on = now?.id === p.id
+      const pick = button('', () => { Players.pick(on ? null : p.id); asking = ''; showPlayers(); $('list').children[i].querySelector('button').focus() }, 'pick')
+      const each = Object.entries(games).filter(([k]) => p.points[k]).map(([k, n]) => `${n} ${Players.num(p.points[k])}`).join(' · ')
+      const name = el('span', p.name, 'name'); if (on) name.append(el('i', 'Playing now'))
+      pick.append(el('span', String(i + 1), 'rank'), name, el('b', Players.num(Players.total(p))), el('small', each || 'No points yet'))
+      pick.setAttribute('aria-pressed', on)
+      li.append(pick)
+      if (asking === p.id) {
+        const sure = el('div', '', 'sure')
+        const yes = button('Remove', () => { Players.remove(p.id); asking = ''; showPlayers(); $('new-name').focus() })
+        sure.append(el('span', `Remove ${p.name} and their points?`), yes, button('Keep', () => { asking = ''; showPlayers() }))
+        li.append(sure)
+      } else {
+        const x = button('×', () => { asking = p.id; showPlayers(); $('list').querySelector('.sure button').focus() }, 'x')
+        x.setAttribute('aria-label', 'Remove ' + p.name); li.append(x)
+      }
+      return li
+    }))
+    // the same choice, just before a game
+    $('chips').replaceChildren(...all.map(p => {
+      const b = button(p.name, () => { typing = false; nameBox.value = ''; Players.pick(now?.id === p.id ? null : p.id); showPlayers() })
+      b.setAttribute('aria-pressed', !typing && now?.id === p.id); return b
+    }))
+    if (all.length && all.length < Players.MAX) {
+      const b = button('New name', () => { typing = !typing; nameBox.value = ''; showPlayers(); if (typing) nameBox.focus() })
+      b.setAttribute('aria-pressed', typing); $('chips').append(b)
+    }
+    nameField.hidden = all.length > 0 && !typing
+    showWeek()
+  }
+  $('who').onclick = () => { asking = ''; $('full').textContent = ''; showPlayers(); board.showModal(); if (!Players.all().length) $('new-name').focus() }
+  $('add').onsubmit = e => {
+    e.preventDefault()
+    const box = $('new-name'), made = Players.add(box.value)
+    $('full').textContent = made || !box.value.trim() ? '' : `There is room for ${Players.MAX} players. Remove one to add another.`
+    if (made) box.value = ''
+    showPlayers(); box.focus()
+  }
+  $('close').onclick = () => board.close()
+  board.onclick = e => { if (e.target === board) board.close() }
+  $('go').addEventListener('click', () => { if (!nameField.hidden) Players.add(nameBox.value) }) // before the day is ticked below
+  nameBox.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('go').click() } }
+  showPlayers()
+  addEventListener('pageshow', showPlayers) // also after coming back from a game
+
   // ---------- before a game starts ----------
-  const box = $('start')
   document.querySelectorAll('[data-play]').forEach(a => {
     a.onclick = e => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || !box.showModal) return
@@ -103,6 +157,7 @@
       const door = a.closest('.door')
       $('start-name').textContent = door.querySelector('h2').textContent
       $('start-text').textContent = door.querySelector('p').textContent
+      typing = false; nameBox.value = ''; showPlayers()
       showPose(); box.showModal(); $('go').focus()
     }
   })
