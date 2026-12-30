@@ -13,8 +13,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Playrealm - The Future of Interactive Play",
+  metadataBase: new URL("https://playrealm.com"),
+  title: "PlayRealm Classic Games",
   description: "PlayRealm is an online interactive gaming platform offering browser-based games and immersive digital play experiences.",
+  icons: { icon: "/assets/icon.svg" },
 };
 
 export default function RootLayout({

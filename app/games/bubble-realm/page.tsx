@@ -288,7 +288,7 @@ export default function BubbleRealmGame() {
       
       {/* --- HUD --- */}
       <header className="h-16 border-b border-cyan-900/30 flex items-center justify-between px-6 bg-[#050a10]/80 backdrop-blur-md z-30 shrink-0">
-        <Link href="/" className="flex items-center gap-2 text-cyan-500/70 hover:text-cyan-400 transition-colors group">
+        <Link href="/games" prefetch={false} className="flex items-center gap-2 text-cyan-500/70 hover:text-cyan-400 transition-colors group">
           <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
           <span className="font-medium text-xs tracking-[0.2em]">EXIT</span>
         </Link>

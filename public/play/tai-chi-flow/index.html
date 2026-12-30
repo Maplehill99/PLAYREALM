@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tai Chi Flow · PlayRealm</title><meta name="robots" content="noindex"><link rel="icon" href="../../assets/icon.svg">
+<!-- V3.4: smoother — lighter drawing (no shadow blur, cached trail/orb/hand), hands glide between camera updates, Garden Harvest filter scale, rarer and fairer 'slow down' prompt, gentler waiting -->
+<!-- V3.3: camera works by double-click when online (engine from official MediaPipe hosts); exact error reasons -->
+<!-- V3.2: based on V3.1 (rev 0b56098). Longer calibration + full voice, fuller results, calm music, debug only with ?debug=1 -->
+<style>
+  :root { --bg:#FAF8F5; --ink:#1F2933; --orange:#C2410C; --green:#15803D; --jade:#0F766E; --muted:#4B5563; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:20px; line-height:1.6;
+    overflow:hidden; -webkit-user-select:none; user-select:none; }
+  #stage { position:fixed; inset:0; width:100vw; height:100vh; display:block; pointer-events:none; }
+  video#cam { position:fixed; right:16px; bottom:16px; width:220px; transform:scaleX(-1);
+    border-radius:12px; border:3px solid #fff; box-shadow:0 4px 16px rgba(0,0,0,.2); z-index:6; }
+  video#cam.hidden { opacity:0; width:2px; height:2px; border:0; }
+  .screen { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    flex-direction:column; padding:32px; text-align:center; z-index:10; }
+  .hidden { display:none !important; }
+  .panel { background:rgba(255,255,255,.95); border-radius:28px; padding:40px 48px; max-width:900px;
+    box-shadow:0 10px 40px rgba(0,0,0,.12); }
+  h1 { font-size:46px; line-height:1.2; margin:0 0 12px; }
+  h2 { font-size:38px; line-height:1.25; margin:0 0 12px; }
+  p { margin:8px 0; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:72px; min-width:240px;
+    padding:0 40px; border-radius:20px; border:none; background:var(--orange); color:#fff; font-size:26px;
+    font-weight:700; cursor:pointer; margin:12px; position:relative; overflow:hidden; font-family:inherit; }
+  .btn.secondary { background:#fff; color:var(--ink); border:3px solid #6B7280; }
+  .fill { position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(21,128,61,.35); pointer-events:none; }
+  .privacy { display:flex; gap:14px; align-items:flex-start; text-align:left; background:#ECFDF3;
+    border:2px solid var(--green); border-radius:16px; padding:16px 20px; margin-top:24px; color:#14532D; }
+  .safety { text-align:left; background:#FFF7ED; border:2px solid #C2410C; border-radius:16px; padding:16px 22px; margin:16px 0; }
+  .safety li { margin:6px 0; }
+  .cards { display:flex; gap:32px; flex-wrap:wrap; justify-content:center; margin-top:16px; }
+  .card { width:340px; min-height:270px; background:#fff; border:4px solid #9CA3AF; border-radius:28px;
+    padding:28px; cursor:pointer; font-size:22px; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; position:relative; overflow:hidden; font-family:inherit; color:var(--ink); }
+  .card .big { font-size:84px; line-height:1; }
+  .card b { font-size:30px; margin:10px 0 4px; }
+  #banner { position:fixed; top:96px; left:50%; transform:translateX(-50%); background:rgba(255,255,255,.97);
+    border-radius:24px; padding:16px 36px; font-size:30px; font-weight:700; z-index:8;
+    box-shadow:0 6px 24px rgba(0,0,0,.15); text-align:center; max-width:92vw; }
+  #banner.soft { background:#FFF7ED; border:3px solid #EA580C; color:#9A3412; }
+  #hud { position:fixed; top:20px; left:20px; right:20px; display:flex; justify-content:space-between;
+    align-items:flex-start; gap:12px; z-index:7; font-size:28px; font-weight:800; pointer-events:none; }
+  #hud .pill { background:rgba(255,255,255,.94); border-radius:999px; padding:8px 26px; box-shadow:0 4px 12px rgba(0,0,0,.1); }
+  #hud .btn { pointer-events:auto; min-height:64px; min-width:180px; font-size:22px; margin:0; }
+  #breath { position:fixed; bottom:36px; left:50%; transform:translateX(-50%); z-index:7; font-size:34px;
+    font-weight:700; color:var(--jade); background:rgba(255,255,255,.85); border-radius:999px; padding:6px 32px;
+    pointer-events:none; transition:opacity .6s; }
+  #countdown { font-size:220px; font-weight:900; color:var(--jade); text-shadow:0 6px 0 #fff; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:20px 0; text-align:left; }
+  .stat { background:#F3F4F6; border-radius:16px; padding:14px 20px; font-size:20px; }
+  .stat .v { font-size:32px; font-weight:800; color:var(--green); letter-spacing:2px; }
+  .small { font-size:18px; color:var(--muted); }
+  .link { background:none; border:none; color:var(--jade); font-size:20px; text-decoration:underline; cursor:pointer; font-family:inherit; }
+  #gear { position:fixed; left:12px; bottom:12px; z-index:21; width:48px; height:48px; border-radius:12px;
+    border:none; background:rgba(17,24,39,.75); color:#fff; font-size:24px; cursor:pointer; }
+  #debug { position:fixed; left:12px; bottom:70px; z-index:20; background:rgba(17,24,39,.9); color:#E5E7EB;
+    font:14px/1.6 ui-monospace,Menlo,Consolas,monospace; padding:12px 14px; border-radius:12px; width:340px; }
+  #debug label { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  #debug input[type=range] { width:140px; }
+  #debug .sep { border-top:1px solid #374151; margin:6px 0; }
+:root{--ink:#123d36;--jade:#13554c;--orange:#11574d;--green:#1b685a}
+body{background:#eaf0de url(bamboo.webp) center/cover no-repeat;font-family:Arial,sans-serif;touch-action:none}
+button{font:inherit;cursor:pointer;color:inherit;border:none;background:transparent;font-weight:600}
+button:focus-visible{outline:4px solid #1866c5;outline-offset:3px}
+button:hover{filter:brightness(1.14)}
+#scr-intro{align-items:flex-start;text-align:left;padding:0 0 0 11vw;background:radial-gradient(ellipse 40% 64% at 26% 47%,#f9fae9eb 0%,#fafbea65 63%,transparent)}
+header,header strong,nav,#scr-intro button,small,.edition{display:flex;align-items:center;gap:11px}
+header{position:absolute;top:4vh;left:4vw;right:4vw;justify-content:space-between}
+header strong{font:bold 30px Georgia;letter-spacing:-1px;color:#0d4137;text-shadow:0 0 8px ivory}
+svg{width:1.23em;height:1.23em}header strong svg{width:42px;height:42px;stroke-width:1.5}
+nav button,#setup button{padding:11px 18px;border-radius:40px;background:#fff9ecf5;font-size:18px;box-shadow:0 2px 10px #53351418}
+#full{padding:14px}
+article{margin-top:3vh}
+.edition{text-transform:uppercase;letter-spacing:4px;color:#923e24;font-size:16px;font-weight:700}
+.edition:before{content:'';width:42px;height:2px;background:#aa4b31}
+article h1{font:normal clamp(72px,min(9vw,14vh),160px)/1.15 Georgia,serif;letter-spacing:-.065em;margin:5px 0 12px}
+article i{font-weight:normal;color:#206a59}
+article p{font-size:clamp(20px,2.8vh,29px);line-height:1.42}
+.choices{width:min(395px,87vw);margin-top:clamp(20px,4vh,50px)}
+.select{display:flex;background:#fffbefdb;padding:5px;border-radius:44px;border:1px solid #48675069}
+#scr-intro button{justify-content:center}
+.select button{width:50%;font-size:20px;padding:9px 0;border-radius:40px}
+.select [aria-pressed=true]{background:#d4e9d7;box-shadow:inset 0 0 0 2px #276350}
+#btn-start,#btn-mouse{background:#0e554a;color:white;width:100%;padding:15px 6px;border-radius:50px;font-size:23px;margin-top:18px;box-shadow:0 4px 14px #37332124}
+#btn-mouse{background:#fffbf1f5;border:1px solid #48675096;color:var(--ink);font-size:20px;margin-top:13px;padding:12px 6px}
+small{justify-content:center;font-size:16px;margin-top:16px;color:#163e33;text-shadow:0 0 4px #fff8ec,0 0 9px white,0 0 20px white}
+#gear{display:none}.screen{overflow:auto;justify-content:safe center;padding:16px;background:#12372b36}
+.panel{background:#fffbf0;padding:clamp(18px,4vw,42px);max-width:min(800px,96vw)}
+.btn{border-radius:50px;min-height:57px;font-size:21px;min-width:160px;margin:8px;padding:10px 26px}
+.btn.secondary{border:1px solid #34746b}
+h2,.panel h1{font:normal 42px Georgia}.safety{border:none;padding-left:30px;background:#f1f2df}
+#hud{align-items:center;font-size:21px;justify-content:flex-start}
+#hud .btn{margin-left:auto;min-width:auto;min-height:50px}#hud .pill{padding:9px 19px}
+#banner{width:max-content;max-width:92%;font-size:22px;padding:10px 20px;top:90px}
+#breath{bottom:14px;font-size:25px;white-space:nowrap}
+#setup{position:fixed;z-index:14;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}
+#setup button{pointer-events:auto}
+#rest button:not(.btn),#back{text-decoration:underline;font-size:18px;padding:12px}
+.stat{background:#eef3e8}.stat .v{font-size:25px}
+#cam{pointer-events:none}
+@media(max-width:760px){
+#scr-intro{padding:0 6vw;background:linear-gradient(90deg,#f8fae8e6,#f8fae86e)}article h1{font-size:17vw}
+header strong{font-size:22px;gap:4px}header strong svg{width:32px}nav button,#full{padding:10px;font-size:15px}nav{gap:5px}
+#hud{font-size:15px;gap:5px;left:6px;right:6px}#hud .pill,#hud .btn{padding:8px;font-size:15px}#hud-qi{display:none}
+#banner{font-size:18px}#breath{font-size:20px}
+.panel{font-size:17px}.stat{font-size:16px;padding:9px}.stats{gap:8px}.panel h1,h2{font-size:32px}
+.choices{max-width:87vw}small{font-size:14px}
+}
+@media(max-height:680px){header{top:10px}article{margin-top:66px;padding-bottom:12px}article h1{font-size:min(14vw,76px);margin:0}.choices{margin-top:11px}#btn-start,#btn-mouse{margin-top:8px;padding:8px}small{margin-top:8px}.select button{padding:6px}article p{font-size:18px}}
+@media(max-height:490px) and (min-width:680px){#scr-intro{padding:0 4vw}article{display:grid;grid-template-columns:44vw 45vw;column-gap:3vw}article h1{font-size:9vw}.choices{grid-row:1/4;grid-column:2;width:100%}#hud{top:6px}#banner{top:66px}}
+#testAudio{display:flex;justify-content:center;margin:12px auto 0;padding:8px 20px;font-size:18px;min-height:42px;background:#fffbed;color:#124634;border:1px solid #88a18a;border-radius:34px;box-shadow:none}
+ #audioAlert{position:fixed;left:50%;transform:translateX(-50%);top:15%;z-index:60;background:#fff5da;color:#164135;font-size:18px;padding:14px;border-radius:30px}
+ #audioAlert[hidden]{display:none!important}
+ </style><button id="audioAlert" hidden>Sound blocked · Tap to retry</button>
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+<video id="cam" class="hidden" playsinline muted autoplay></video>
+
+
+<div id="scr-intro" class="screen">
+<header><a href="../../index.html#games" style="display:flex;align-items:center;gap:9px;margin-right:auto;padding:8px 20px 8px 14px;min-height:50px;border-radius:40px;background:#2f2f2f;color:#fff;font:700 19px/1.2 Arial,sans-serif;letter-spacing:0;text-decoration:none;text-shadow:none;box-shadow:0 2px 10px #2f2f2f55"><svg aria-hidden="true" viewBox="263 261 730 540" style="width:36px;height:27px;stroke:none"><path fill="#ff982e" fill-rule="evenodd" d="M274.6 800.5C273.9 800.3 272.9 800 272.3 799.9C269.7 799.4 265.8 795.8 264.1 792.5L263.2 790.5L263.2 609.7C263.2 420.7 263.1 426.7 264.5 417.8C264.8 416.2 265.1 414.2 265.2 413.3C265.5 410.7 266.8 404.1 267.5 401.3C267.8 400.3 268.4 397.8 268.8 395.8C269.3 393.8 270 391.3 270.3 390.3C270.6 389.3 271 388.1 271.1 387.5C271.3 386.6 273 381.8 273.7 380.2C273.8 379.8 274.4 378.2 275 376.7C278.1 368.6 283.9 356.5 287.3 351C288 349.8 289.5 347.5 290.5 345.8C308.1 316.9 338.4 290.7 370.2 276.7C371.1 276.3 372.7 275.6 373.7 275.1C376.2 273.9 381.6 271.9 387 270.1C398.3 266.3 408.1 264 419 262.6C421.1 262.3 424 261.8 425.5 261.6C429.3 261.1 453.5 260.8 458 261.3C459.9 261.5 463.2 261.8 465.2 262C471.3 262.5 478.1 263.7 487 265.9C490.4 266.7 493.5 267.5 494 267.6C494.5 267.8 495.7 268.2 496.8 268.5C500.4 269.6 505.8 271.4 506.9 271.9C507.5 272.1 508.1 272.3 508.3 272.3C508.5 272.3 509.5 272.7 510.6 273.1C511.6 273.6 513.3 274.3 514.3 274.7C524.1 278.6 541.2 288.1 549.2 294C550.1 294.7 552.6 296.5 554.7 298.1C564.3 305.2 578.9 319.1 585.3 327.4C589.1 332.2 591.9 335.9 593 337.5C595.9 341.8 597.7 344.5 598.7 346.1C600.5 348.9 600.6 349.1 600.9 349.7C601 349.9 601.4 350.7 601.8 351.3C603.9 354.7 608.3 363.3 609.9 366.9C610.5 368.5 611.2 370 611.4 370.2C611.7 370.6 615.6 380.2 615.9 381.5C616 381.9 616.2 382.3 616.4 382.5C616.5 382.7 616.8 383.5 617 384.2C617.1 384.9 617.6 386.6 618.1 387.8C618.6 389.1 619.2 391.1 619.5 392.2C619.8 393.3 620.3 394.8 620.5 395.6C620.8 396.5 621 397.4 621 397.8C621 398.1 621.2 399.2 621.5 400.1C623.3 406.8 624.5 412.8 626.4 426.7C627.6 435.2 627 458.1 625.5 466.8C625.2 468.3 625 469.9 625 470.5C625 471.1 624.8 472.5 624.5 473.7C624.3 474.9 623.8 477.1 623.5 478.7C622.4 484.4 621.5 488 619 496.8C618.7 498 615.8 506.2 615.4 507.2C615.2 507.5 614.8 508.5 614.5 509.3C614.2 510.2 613.7 511.3 613.5 511.8C613.2 512.3 613 512.9 613 513C613 513.2 612.3 514.8 611.5 516.5C610.7 518.2 610 519.7 610 519.8C610 521 601.1 537.2 597.3 542.8C589.5 554.6 585.2 559.9 574 571.8C569.3 576.8 557.3 587.2 551.4 591.3C545.1 595.8 537.9 600.4 534.8 602C534.5 602.2 533.6 602.7 533 603.1C530.4 604.7 517.7 610.8 514 612.3C513 612.7 511.8 613.2 511.3 613.4C510.9 613.6 510.1 613.9 509.7 614C509.2 614.2 508 614.6 507 615C500.8 617.4 491.2 620.2 485.2 621.5C483.7 621.8 481.6 622.3 480.4 622.5C479.3 622.8 478 623 477.6 623C477.2 623 475.8 623.2 474.5 623.5C472.4 623.9 469.3 624.3 459.5 625.4C457.7 625.6 452.9 625.8 448.9 625.9C444.9 625.9 441.5 626.1 441.3 626.2C441.1 626.3 441 660.3 441 707.8C441 786.8 441 789.3 440.4 791.1C438.7 796 435.6 798.8 430.1 800.4C427.9 801 425.9 801 351.8 801C290.1 801 275.6 800.9 274.6 800.5ZM454.7 508.5C490.7 502.1 514.9 468.6 509.2 432.8C507 419.1 500.1 406 490.1 396.3C479.8 386.4 469.7 381.3 454.8 378.4C450.5 377.6 438.7 377.6 434.3 378.5C419 381.4 408 387.2 397.5 397.9C387.9 407.5 381.5 420.2 379.5 433.7C378.8 438.4 378.8 449.7 379.5 453.8C384.8 484.1 408 505.8 438.5 509.1C441.1 509.4 451.9 509 454.7 508.5Z"/><path fill="#fff" fill-rule="evenodd" d="M574.5 800.3C569.4 798.5 565.7 794.5 564.9 790C564.7 788.9 564.6 738.8 564.6 651.3L564.7 609.5L566.9 607.8C579.6 598.5 593.4 585.2 603.2 572.8C603.9 571.9 604.6 571.1 604.7 571C605.8 570.1 613.7 558.9 617.4 553.2C624.4 542.3 631.5 528.2 635.6 517.5C635.8 516.8 636.3 515.7 636.5 515.2C636.7 514.6 637.2 513.5 637.5 512.7C637.8 511.8 638.3 510.7 638.5 510.1C638.8 509.5 639 508.8 639 508.5C639 508.2 639.2 507.5 639.5 506.9C639.9 505.8 640.4 504.4 642 498.5C642.6 496.5 643.3 494.1 643.5 493.1C643.8 492.2 644 491.1 644 490.7C644 490.3 644.2 489.1 644.5 488.1C648.4 472.2 650.2 452.2 649.2 433.5C648.9 428 648.5 422.8 648.3 422C648.2 421.2 648 419.8 648 419C648 418.2 647.8 416.3 647.5 414.8C647.3 413.4 646.8 410.7 646.5 408.8C645.8 404.8 644.5 398.8 643.5 394.8C643.3 393.9 642.8 392.2 642.5 391C640.7 383.9 636.9 372.6 634.5 367.2C634.3 366.6 633.6 365 633 363.5C631.2 359.2 628.4 353.2 626 348.8C625.5 347.9 624.3 345.7 623.3 343.8C621.1 339.6 620.8 339.1 620 337.8C619.6 337.3 619.2 336.6 619.1 336.4C618.9 335.9 615.6 331 612.5 326.5C608.7 321 603 313.9 596.5 306.7C591.1 300.6 582.9 292.8 573.7 284.9C573.2 284.5 571.6 283.2 570.2 282.2C568.7 281.1 566.9 279.7 566.2 279L565 277.9L565 274.3C565 268.2 567.1 264.3 571.7 262C574.6 260.5 575.5 260.5 607.7 260.7L638.2 260.8L640.3 262C642.9 263.4 645.5 266.4 646.5 269.1C647.1 270.8 647.2 271.8 647.2 295.1C647.3 315 647.4 319.5 647.7 319.7C648.5 320.2 710.5 320.1 711 319.6C711.2 319.2 711.3 311.8 711.4 294.5L711.5 269.8L712.5 267.8C713.6 265.3 716.1 262.8 718.5 261.6L720.2 260.8L752.3 260.8L784.5 260.8L786.1 261.6C788.4 262.7 790.7 265.1 791.9 267.8L793 270L793 294.6C793 313.3 793.1 319.3 793.4 319.6C793.7 319.9 801.2 320 825.2 320C855.9 320 856.7 320 857 319.4C857.2 318.9 857.3 310.7 857.3 294.9C857.3 269.2 857.3 269.6 859.2 266.5C860.2 264.7 862.7 262.5 864.7 261.6L866.2 260.8L898.3 260.8L930.5 260.8L932.6 262C935.1 263.3 936.9 265.3 938.2 268L939.2 269.8L939.3 323.5C939.3 359 939.2 378.2 939 380.2C937.1 397.3 925.3 409.4 907.9 412.4C906.5 412.6 905.2 413 905 413.2C904.8 413.5 904.9 414.7 906.2 424C906.4 426.1 906.9 429.5 907.2 431.5C907.6 435.3 908.3 440.5 909.2 446.8C909.5 448.8 910 453.4 910.5 456.9C910.9 460.4 911.5 464.3 911.6 465.4C912 467.7 913.5 478.7 914.7 487.2C915 490.1 915.7 495.1 916.2 498.3C916.6 501.5 917.5 508.1 918.2 512.8C918.8 517.6 920.1 526.8 921 533.2C921.9 539.6 923 547.8 923.5 551.3C924 554.9 924.6 559.9 925 562.3C925.6 566.5 926.6 573.7 928.3 587.5C928.7 590.4 929.7 597.6 930.5 603.3C931.3 609.1 932.2 615.9 932.5 618.3C933.1 623.5 933.9 629.3 935.5 640.5C936.1 644.9 936.7 649.4 936.8 650.5C937.9 660.6 938.8 663.9 943.8 674.5C944.7 676.3 946.1 679.6 947 681.7C947.9 683.8 950.1 688.7 951.8 692.7C953.6 696.6 956.5 703.2 958.3 707.3C962.1 716 962.8 717.4 964.6 721.4C965.4 723 966 724.4 966 724.5C966 724.6 966.4 725.6 967 726.8C967.5 728 968 729 968 729.1C968 729.2 968.6 730.5 969.3 732.1C970 733.6 971.2 736.2 971.9 737.8C972.5 739.5 973.2 741 973.4 741.2C973.5 741.4 974.2 743 975 744.8C975.8 746.7 976.9 749.3 977.5 750.6C978.2 752 978.7 753.1 978.7 753.2C978.7 753.3 979.1 754.2 979.5 755.3C980 756.3 980.9 758.3 981.5 759.7C982.8 762.6 983.8 765 984.7 766.8C986.7 771.2 990.8 781.2 991.4 783C993.6 790.8 989.7 798.2 982.1 800.4C979.9 801 977.7 801 903 801C859.9 801 826 800.9 825.7 800.7C825.3 800.5 825.3 787.1 825.3 714.8C825.3 632.4 825.2 622.8 824.3 618C823.4 613.2 821 604.5 820.3 603.9C820.1 603.7 820 603.3 820 603.1C820 602.6 819.5 601.5 817.7 597.7C811.8 584.9 798.7 571.4 785.6 564.6C775 559 766 556.9 753.3 556.9C744.1 556.9 740.2 557.4 732.2 559.7C714.9 564.6 698.5 577.5 689.7 593C688.1 595.8 685 602.2 685 602.7C685 603 684.9 603.3 684.7 603.5C684 604.3 681.9 611.5 680.9 616.6C679.7 622.3 679.7 626 679.7 713C679.7 790.5 679.6 800 679.1 800.5C678.7 800.9 672.9 801 627.6 801L576.5 801L574.5 800.3Z"/></svg>PlayRealm home</a><nav><button id="sound"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9H7L12 5V19L7 15H3ZM16 9Q19 12 16 15M19 6Q25 12 19 18"/></svg><span>Sound on</span></button><button aria-label="Full screen" id="full"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></nav></header>
+<article>
+<div class="edition">Bamboo Breeze</div>
+<h1>TaiChi<i>Flow</i></h1>
+<p>Follow the light with your hands.<br>Move gently, at your own pace.</p>
+<div class="choices">
+<div class="select"><button id="sit" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4 7V16H13M5 16V22M9 8V13H17L19 21M11 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Seated</button><button id="stand" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M14 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M5 8H19M10 8V14L8 22M14 8V14L16 22M10 14H14"/></svg>Standing</button></div>
+<button id="btn-start"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5H14Q16 5 16 7V17Q16 19 14 19H4Q2 19 2 17V7Q2 5 4 5ZM16 10L22 6V18L16 14"/></svg>Start with camera</button>
+<button id="btn-mouse"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M4 3L9 20L12 13L19 10ZM13 14L20 21"/></svg>Try with mouse or touch</button><button id="testAudio">Test sound</button>
+<small><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0V10M12 14V17"/></svg>Your camera stays on your device</small></div></article></div>
+<div id="rest" class="screen hidden"><div class="panel"><h2>Take a breath</h2><p>Continue whenever you feel ready.</p><button class="btn dwell" id="resume"><span class="fill"></span>Resume</button><button class="btn secondary" id="end">Finish</button><br><button id="switch">Change mode</button> · <button id="quiet">Mute sound</button></div></div>
+<div id="setup" class="hidden"><button id="leave">Home</button><button id="skip">Skip calibration</button></div>
+<!-- 2. Loading -->
+<div id="scr-loading" class="screen hidden">
+  <div class="panel"><h2 id="loading-text">Getting your camera ready…</h2>
+    <p class="small" id="loading-sub">Please allow camera access when your browser asks.</p><button class="btn" id="fallback">Use mouse or touch</button><button id="back">Home</button></div>
+</div>
+
+<!-- 3. Mode select -->
+<div id="scr-mode" class="screen hidden">
+  <div class="panel" style="max-width:860px">
+    <h2>How would you like to play?</h2>
+    <p class="small">Tap a card — or hold your hand over it for 1.5 seconds.</p>
+    <div class="cards">
+      <button class="card dwell" id="btn-seated"><span class="fill"></span><span class="big">🪑</span><b>Seated Mode</b>Gentle flowing arm movements</button>
+      <button class="card dwell" id="btn-standing"><span class="fill"></span><span class="big">🧍</span><b>Standing Mode</b>Flowing arms plus a slow side-to-side weight shift</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3b. Standing safety -->
+<div id="scr-safety" class="screen hidden">
+  <div class="panel" style="max-width:820px">
+    <h2>Before you stand</h2>
+    <ul class="safety">
+      <li>Stand behind a <b>sturdy chair</b>. You may hold the back of it at any time.</li>
+      <li>Clear the floor around you. Wear shoes with good grip.</li>
+      <li>Move slowly and only as far as feels comfortable. Sit down whenever you like.</li>
+    </ul>
+    <button class="btn dwell" id="btn-safe-ok"><span class="fill"></span>I'm ready</button>
+    <button class="btn secondary dwell" id="btn-safe-seated"><span class="fill"></span>Sit instead</button>
+  </div>
+</div>
+
+<!-- 4. Countdown -->
+<div id="scr-countdown" class="screen hidden" style="pointer-events:none"><div id="countdown">3</div></div>
+
+<!-- 5. Results -->
+<div id="scr-results" class="screen hidden">
+  <div class="panel">
+    <h1>Your session</h1>
+    <p id="res-line">You moved with calm and care today.</p><p id="res-points"></p>
+    <div class="stats" id="res-stats"></div>
+    <button class="btn dwell" id="btn-again"><span class="fill"></span>Play Again</button>
+    <button class="btn secondary dwell" id="btn-mode"><span class="fill"></span>Home</button>
+  </div>
+</div>
+
+<div id="banner" class="hidden"></div>
+<div id="breath" class="hidden"></div>
+<div id="hud" class="hidden">
+  <span class="pill" id="hud-form">—</span>
+  <span class="pill" id="hud-qi">☯ 0</span>
+  <button class="btn secondary dwell" id="btn-finish"><span class="fill"></span>Ⅱ &nbsp; Pause</button>
+</div>
+
+<button id="gear" title="Debug panel (D)">⚙</button>
+<div id="debug" class="hidden">
+  <div id="dbg-stats">—</div>
+  <div class="sep"></div>
+  <label>1€ smoothing <input type="checkbox" id="dbg-filter" checked></label>
+  <label>minCutoff <input type="range" id="dbg-mincut" min="0.05" max="5" step="0.05"><span id="dbg-mincut-v"></span></label>
+  <label>beta <input type="range" id="dbg-beta" min="0" max="0.05" step="0.001"><span id="dbg-beta-v"></span></label>
+  <label>Light speed °/s <input type="range" id="dbg-speed" min="12" max="60" step="1"><span id="dbg-speed-v"></span></label>
+  <label>Tolerance px <input type="range" id="dbg-tol" min="45" max="140" step="5"><span id="dbg-tol-v"></span></label>
+  <label>Show raw point <input type="checkbox" id="dbg-raw"></label>
+  <label>Show skeleton <input type="checkbox" id="dbg-skel"></label>
+  <label>Camera preview <input type="checkbox" id="dbg-cam"></label>
+  <label>Voice prompts <input type="checkbox" id="dbg-voice" checked></label>
+  <label>Calm music <input type="checkbox" id="dbg-music" checked></label>
+  <div class="sep"></div>
+  <div id="dbg-game">—</div>
+</div>
+
+<script src="../../shared/players.js"></script>
+<script type="module">
+/* =====================================================================
+   PlayRealm® TaiChiFlow Balance — hand-feel validation prototype (game_02)
+   Built on the Garden Harvest prototype's pipeline:
+   - Camera + MediaPipe Pose Landmarker (100% on-device, no uploads)
+   - One Euro Filter smoothing, GPU/CPU benchmark cached on this computer
+   - Seated: reach calibration (left / right / up). Standing: safety screen +
+     reach-up + comfortable weight-shift calibration (left / right)
+   - Gameplay: glowing light orbs travel slowly along a trail; hands (or the
+     upper body in the weight-shift form) follow. The light waits for you.
+   - Scores: Follow (closeness), Smoothness (steadiness, measured on the RAW
+     points, before smoothing), Flow (keeping pace), Balance (standing only)
+   URL params: ?tier=GENTLE|TURBO  &debug=1  &input=mouse  &delegate=CPU|GPU  &res=hd  &rebench=1
+   ===================================================================== */
+
+// V3.3: opened by double-click (file://), browsers refuse to load the bundled engine files, so the
+// same MediaPipe version comes from its official hosts (needs internet). On a website or local server
+// the bundled copy in ./vision is used (works offline).
+const FROM_FILE = location.protocol === "file:";
+const MP_CDN   = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MP_LIB   = FROM_FILE ? MP_CDN + "/vision_bundle.mjs" : "../../shared/vision/vision_bundle.mjs";
+const MP_WASM  = FROM_FILE ? MP_CDN + "/wasm" : "../../shared/vision/wasm";
+const MP_MODEL = FROM_FILE ? "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task" : "../../shared/vision/pose.task";
+
+/* ---------- Difficulty config (externalised) ----------
+   The page first tries ./config/games/taichiflow-balance.tiers.json and falls back to this. */
+const DEFAULT_TIERS = {
+  GENTLE: {
+    orbit_speed_deg_per_sec: 28,        // circle forms: 360/28 ≈ 12.9 s per circle
+    lift_cycle_ms: 10000,               // up-and-down forms: 5 s up (breathe in), 5 s down (breathe out)
+    shift_cycle_ms: 12000,              // standing weight shift: centre → right → centre → left → centre
+    tracking_tolerance_px: 85,          // at 720 px frame height; scaled with the screen
+    smoothness_weight: 0.65,            // harmony score = w·smoothness + (1−w)·follow
+    enable_dynamic_pacing: true,        // the light waits (slows) when you are away from it
+    wait_min_rate: 0.08,                // light speed when you are far away (0 = full stop)
+    reps_per_form: 3,
+    reach_scale: 0.7,                   // paths use 70% of the reach measured at calibration
+    shift_range_scale: 0.7,             // weight shift uses 70% of the measured comfortable shift
+    form_intro_ms: 5000,
+    too_fast_sw_per_s: 3.5,             // V3.4: was 2.2 — hand speed (shoulder-widths / s) that, held for too_fast_hold_ms, triggers "slow down"
+    too_fast_hold_ms: 700, too_fast_cooldown_ms: 12000,
+    sway_sw_per_s: 0.55,                // standing: upper-body speed that counts as swaying
+    jitter_floor: 0.02, jitter_range: 0.08,    // steadiness scale (shoulder-widths), tune with debug panel
+    bgm_track: "zen_guqin_76bpm",
+    dwell_ms: 1500, align_hold_ms: 3000, align_min_ms: 4000,      // V3.2: back to unhurried timings for older players
+    stretch_intro_ms: 3500, stretch_prep_ms: 2500, stretch_step_ms: 3000
+  },
+  TURBO: {
+    orbit_speed_deg_per_sec: 52, lift_cycle_ms: 6000, shift_cycle_ms: 8000,
+    tracking_tolerance_px: 55, smoothness_weight: 0.45, enable_dynamic_pacing: false,
+    wait_min_rate: 1, reps_per_form: 4, reach_scale: 0.8, shift_range_scale: 0.8, form_intro_ms: 3500,
+    too_fast_sw_per_s: 3.5, sway_sw_per_s: 0.8, jitter_floor: 0.02, jitter_range: 0.08,
+    bgm_track: "lofi_flow_95bpm",
+    dwell_ms: 1500, align_hold_ms: 3000, align_min_ms: 4000,      // V3.2: back to unhurried timings for older players
+    stretch_intro_ms: 3500, stretch_prep_ms: 2500, stretch_step_ms: 3000
+  }
+};
+
+const params = new URLSearchParams(location.search);
+const TIER_NAME = (params.get("tier") || "GENTLE").toUpperCase();
+const NUM_POSES = Math.max(1, Math.min(2, parseInt(params.get("poses") || "1", 10)));
+let MOUSE = params.get("input") === "mouse";
+let CFG = Object.assign({}, DEFAULT_TIERS[TIER_NAME] || DEFAULT_TIERS.GENTLE);
+
+async function loadConfig() {}
+/* ---------- One Euro Filter ---------- */
+class LowPass { constructor() { this.y = null; } filter(x, a) { this.y = this.y === null ? x : a * x + (1 - a) * this.y; return this.y; } }
+class OneEuro {
+  constructor(p) { this.p = p; this.x = new LowPass(); this.dx = new LowPass(); this.t = null; }
+  static alpha(cutoff, dt) { const tau = 1 / (2 * Math.PI * cutoff); return 1 / (1 + tau / dt); }
+  reset() { this.x.y = null; this.dx.y = null; this.t = null; }
+  filter(v, t) {
+    if (this.t === null || this.x.y === null) { this.t = t; this.dx.y = 0; return this.x.filter(v, 1); }
+    const dt = Math.max(t - this.t, 1e-3); this.t = t;
+    const d = (v - this.x.y) / dt;
+    const ed = this.dx.filter(d, OneEuro.alpha(this.p.dCutoff, dt));
+    const cutoff = this.p.minCutoff + this.p.beta * Math.abs(ed);
+    return this.x.filter(v, OneEuro.alpha(cutoff, dt));
+  }
+}
+const FILTER_PARAMS = { minCutoff: 1.0, beta: 0.008, dCutoff: 1.0, enabled: true };
+// V3.4: same filter scale as Garden Harvest (≈285 units per shoulder width ≈ 1900 per frame width),
+// so fast moves follow as closely as there.
+const FS = 1900;
+
+/* ---------- Preload engine + model as soon as the page opens (camera mode only) ---------- */
+const T0 = performance.now();
+const timing = {};
+// The motion engine is only loaded in camera mode, so mouse mode also works offline.
+let visionMod,preload;function prepare(){if(preload)return;visionMod = import(MP_LIB);
+preload = {
+  fileset: visionMod.then(m => m.FilesetResolver.forVisionTasks(MP_WASM)).then(f => { timing.wasm = performance.now() - T0; return f; }),
+  model: fetch(MP_MODEL).then(r => { if (!r.ok) throw new Error("model download failed: " + r.status); return r.arrayBuffer(); })
+                        .then(b => { timing.model = performance.now() - T0; return new Uint8Array(b); })
+};
+if (preload) { preload.fileset.catch(() => {}); preload.model.catch(() => {}); }
+}
+function ensurePreload() { return preload; }
+const DELEGATE_KEY = "playrealm.delegate.v1";   // shared with Garden Harvest: same computer, same answer
+
+/* ---------- Pose service (decoupled from game; returns arrays of poses) ---------- */
+class PoseService {
+  constructor() { this.landmarker = null; this.lastVideoTime = -1; this.inferMs = 0; }
+  async init(numPoses = 1, video = null, onStatus = () => {}) {
+    onStatus("Downloading the motion helper…");
+    const [fileset, modelBuf, { PoseLandmarker }] = await Promise.all([ensurePreload().fileset, ensurePreload().model, visionMod]);
+    const opts = (delegate) => ({
+      baseOptions: { modelAssetBuffer: modelBuf.slice(), delegate },
+      runningMode: "VIDEO", numPoses,
+      minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
+    });
+    const make = async (d) => { try { return await PoseLandmarker.createFromOptions(fileset, opts(d)); } catch (e) { console.warn(d + " delegate failed", e); return null; } };
+    const forced = (params.get("delegate") || "").toUpperCase();
+    if (forced === "CPU" || forced === "GPU") {
+      this.landmarker = await make(forced) || await make(forced === "GPU" ? "CPU" : "GPU");
+      this.delegate = forced; this.bench = "forced"; return;
+    }
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(DELEGATE_KEY) || "null"); } catch (_) {}
+    if (saved && (saved.d === "GPU" || saved.d === "CPU") && Date.now() - saved.t < 14 * 864e5 && params.get("rebench") !== "1") {
+      onStatus("Starting the motion helper…");
+      const lm = await make(saved.d);
+      if (lm) { this.landmarker = lm; this.delegate = saved.d; this.bench = `saved ${saved.d} ${saved.ms}ms`; return; }
+    }
+    onStatus("First time on this computer — checking which mode runs fastest…");
+    const results = [];
+    for (const d of ["GPU", "CPU"]) {
+      const lm = await make(d); if (!lm) continue;
+      const ms = video ? await this.benchmark(lm, video) : 0;
+      results.push({ d, lm, ms });
+      console.log(`[PlayRealm] ${d} delegate: ${ms.toFixed(1)} ms / frame`);
+      if (d === "GPU" && ms > 0 && ms < 45) break;
+    }
+    if (!results.length) throw new Error("Motion model failed to load.");
+    results.sort((a, b) => a.ms - b.ms);
+    this.landmarker = results[0].lm; this.delegate = results[0].d;
+    this.bench = results.map(r => `${r.d} ${r.ms.toFixed(0)}ms`).join(" / ");
+    results.slice(1).forEach(r => { try { r.lm.close(); } catch (_) {} });
+    try { localStorage.setItem(DELEGATE_KEY, JSON.stringify({ d: results[0].d, ms: Math.round(results[0].ms), t: Date.now() })); } catch (_) {}
+  }
+  async benchmark(lm, video, n = 12) {
+    const waitFrame = () => new Promise(r => requestAnimationFrame(r));
+    for (let i = 0; i < 600 && video.readyState < 2; i++) await waitFrame();
+    const times = [];
+    for (let i = 0; i < n; i++) {
+      await waitFrame();
+      const t0 = performance.now();
+      lm.detectForVideo(video, performance.now());
+      times.push(performance.now() - t0);
+    }
+    times.splice(0, 3);
+    times.sort((a, b) => a - b);
+    return times[Math.floor(times.length / 2)];
+  }
+  /** @returns {Array<Array<{x,y,z,visibility}>>|null} null when no new frame */
+  detect(video, nowMs) {
+    if (!this.landmarker || video.readyState < 2 || video.currentTime === this.lastVideoTime) return null;
+    this.lastVideoTime = video.currentTime;
+    const t0 = performance.now();
+    const res = this.landmarker.detectForVideo(video, nowMs);
+    this.inferMs = this.inferMs * 0.9 + (performance.now() - t0) * 0.1;
+    return res.landmarks || [];
+  }
+}
+
+/* ---------- DOM ---------- */
+const $ = (id) => document.getElementById(id);
+const canvas = $("stage"), ctx = canvas.getContext("2d"), video = $("cam");
+const screens = ["intro", "loading", "mode", "safety", "countdown", "results"];
+function show(name) { screens.forEach(s => $("scr-" + s).classList.toggle("hidden", s !== name)); }
+function banner(text, soft = false) {
+  const b = $("banner");
+  if (!text) { b.classList.add("hidden"); return; }
+  b.textContent = text; b.classList.toggle("soft", soft); b.classList.remove("hidden");
+}
+function breath(text) {
+  const b = $("breath");
+  if (!text) { b.classList.add("hidden"); return; }
+  if (b.textContent !== text) b.textContent = text;
+  b.classList.remove("hidden");
+}
+
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = 1;   // V3.4: soft visuals don't need retina pixels; ~2x less drawing on hi-DPI laptops
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize); resize();
+
+function frameRect() {
+  if (MOUSE) return { x: 0, y: 0, w: W, h: H };
+  const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+  const s = Math.min(W / vw, H / vh);
+  const w = vw * s, h = vh * s;
+  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+}
+function toScreen(nx, ny, r = frameRect()) { return { x: r.x + (1 - nx) * r.w, y: r.y + ny * r.h }; }
+
+/* ---------- Audio: chimes and voice ---------- */
+function createSound(){
+ const check=new Audio('check.wav'),test=document.getElementById('testAudio'),alert=document.getElementById('audioAlert')
+ check.preload='auto'
+ let enabled=true,context,master
+ function unlock(){
+  if(!enabled)return
+  try{
+   if(!context||context.state==='closed'){
+    context=new (window.AudioContext||window.webkitAudioContext)()
+    master=context.createGain();master.connect(context.destination)
+   }
+   if(context.state!=='running')context.resume().catch(()=>{})
+  }catch{}
+ }
+ function play(a){
+  if(!enabled)return
+  a.play()?.catch(e=>{if(e.name!=='AbortError'&&enabled)alert.hidden=false})
+ }
+ function pause(){check.pause();test.textContent='Test sound';alert.hidden=true}
+ function ping(){
+  if(!enabled)return
+  unlock();check.currentTime=0;play(check)
+ }
+ function set(value){
+  enabled=value
+  if(master)master.gain.value=value?1:0
+  if(!value){check.pause();alert.hidden=true;test.textContent='Test sound'}
+  else{ping();}
+ }
+ function tone(f,dur=.55,type='sine',vol=.12,delay=0){
+  if(!enabled)return
+  unlock()
+  if(!context||context.state!=='running'){if(!delay&&check.paused)ping();return}
+  const t=context.currentTime+delay,o=context.createOscillator(),g=context.createGain()
+  o.frequency.value=f;o.type=type
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(Math.min(.22,vol*1.25),t+.018)
+  g.gain.exponentialRampToValueAtTime(.01,t+dur*.84);g.gain.linearRampToValueAtTime(0,t+dur)
+  o.connect(g).connect(master);o.start(t);o.stop(t+dur+.02)
+ }
+ check.onplaying=()=>{alert.hidden=true;test.textContent='Playing…';alert.hidden=true}
+ check.onended=()=>{test.textContent='Test sound'}
+ alert.onclick=()=>{ping();}
+ window.addEventListener('pagehide',pause)
+ return {pause,unlock,tone,ping,set,running:()=>!!(enabled&&context&&context.state==='running')}
+}
+
+const gameAudio=createSound()
+function unlockAudio(){gameAudio.unlock()}
+const tone=gameAudio.tone
+const PENTA = [392, 440, 523.25, 587.33, 659.25, 784];   // G A C D E G
+const sfx = {
+  chime: () => { const i = Math.floor(Math.random() * 3); tone(PENTA[i + 2], 1.4, "sine", 0.12); tone(PENTA[i + 3], 1.6, "sine", 0.08, 0.18); },
+  form:  () => [0, 2, 4].forEach((k, i) => tone(PENTA[k], 1.2, "sine", 0.1, i * 0.22)),
+  ok:    () => { tone(523.25, 0.25); tone(784, 0.4, "sine", 0.14, 0.15); },
+  tick:  () => tone(587.33, 0.2, "sine", 0.1),
+  bell:  () => { tone(392, 2.2, "sine", 0.14); tone(784, 1.6, "sine", 0.05); }
+};
+// V3.2 calm music: soft, sparse pentatonic plucks while playing (like distant wind chimes).
+// No continuous low drone (removed on purpose in V3.1). Follows the Sound on/off button.
+const MUSIC = [196, 220, 261.63, 293.66, 329.63, 392, 440];
+let musicOn = true, nextNote = 0, lastNote = 3;
+function musicTick(now) {
+  if (!musicOn || S.phase !== "play" || !gameAudio.running()) { nextNote = 0; return; }
+  if (!nextNote) { nextNote = now + 800; return; }
+  if (now < nextNote) return;
+  lastNote = clamp(lastNote + [-2, -1, 1, 2][Math.floor(Math.random() * 4)], 0, MUSIC.length - 1);
+  const f = MUSIC[lastNote];
+  tone(f, 2.6, "triangle", 0.045); tone(f * 2, 1.8, "sine", 0.018, 0.01);
+  if (Math.random() < 0.3) tone(f * 1.5, 2.2, "sine", 0.025, 0.9);
+  nextNote = now + 2200 + Math.random() * 1600;
+}
+function stopEffects(){gameAudio.pause()}
+let voiceOn = true;
+function say(text) {
+  if (!voiceOn || !("speechSynthesis" in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = 0.85; speechSynthesis.speak(u); } catch (_) {}
+}
+
+/* ---------- Body tracking ---------- */
+const pose = new PoseService();
+const LM = { NOSE: 0, L_SH: 11, R_SH: 12, L_EL: 13, R_EL: 14, L_WR: 15, R_WR: 16, L_PI: 17, R_PI: 18, L_IN: 19, R_IN: 20, L_HIP: 23, R_HIP: 24 };
+const vis = (p) => (p && (p.visibility === undefined ? 1 : p.visibility)) || 0;
+
+// Tracked points: L hand, R hand, T = upper-body centre (shoulder midpoint)
+const KEYS = ["L", "R", "T"];
+const filters = Object.fromEntries(KEYS.map(k => [k, [new OneEuro(FILTER_PARAMS), new OneEuro(FILTER_PARAMS)]]));
+const body = {
+  ok: false, lm: null, C: null, sw: 0, swNorm: 0, lastCenterX: null, poseCount: 0,
+  pt: { L: null, R: null, T: null },      // smoothed screen points
+  disp: { L: null, R: null, T: null },    // V3.4: what is drawn (glides between camera updates)
+  raw: { L: null, R: null, T: null },     // raw screen points (before smoothing)
+  ema: { L: null, R: null, T: null },     // last two raw samples, used to measure tremor/jitter
+  jit: { L: 0, R: 0, T: 0 },              // jitter, in shoulder-widths (from RAW points)
+  vel: { L: 0, R: 0, T: 0 },              // speed of smoothed point, shoulder-widths / s
+  lastT: { L: 0, R: 0, T: 0 }
+};
+function resetPoint(k) { body.pt[k] = body.raw[k] = body.ema[k] = null; body.vel[k] = 0; filters[k].forEach(f => f.reset()); }
+
+/** Feed one raw point (normalised 0..1 in its own space) through smoothing + jitter/speed measures. */
+function feedPoint(k, nx, ny, tSec, map) {
+  const raw = map(nx, ny);
+  let fx = nx, fy = ny;
+  if (FILTER_PARAMS.enabled) { fx = filters[k][0].filter(nx * FS, tSec) / FS; fy = filters[k][1].filter(ny * FS, tSec) / FS; }
+  const p = map(fx, fy), sw = Math.max(body.sw, 1);
+  // tremor/jitter = second difference of the RAW samples (|p − 2·p₋₁ + p₋₂|): zero for smooth, steady motion
+  // (even fast), large for shaky back-and-forth. body.ema holds the previous two raw samples.
+  const hist = body.ema[k] || (body.ema[k] = []);
+  if (hist.length === 2) {
+    const j = Math.hypot(raw.x - 2 * hist[1].x + hist[0].x, raw.y - 2 * hist[1].y + hist[0].y) / sw;
+    body.jit[k] = body.jit[k] * 0.85 + j * 0.15;
+    hist.shift();
+  }
+  hist.push({ ...raw });
+  if (body.pt[k] && body.lastT[k]) {
+    const dt = Math.max(tSec - body.lastT[k], 1e-3);
+    const v = Math.hypot(p.x - body.pt[k].x, p.y - body.pt[k].y) / sw / dt;
+    body.vel[k] = body.vel[k] * 0.7 + v * 0.3;
+  }
+  body.lastT[k] = tSec; body.raw[k] = raw; body.pt[k] = p;
+}
+
+function selectPose(poses) {
+  if (!poses.length) return null;
+  if (poses.length === 1) return poses[0];
+  let best = null, bestScore = -1;
+  for (const p of poses) {
+    const cx = (p[LM.L_SH].x + p[LM.R_SH].x) / 2;
+    const sw = Math.abs(p[LM.L_SH].x - p[LM.R_SH].x);
+    let score = sw * (1 - Math.abs(cx - 0.5));
+    if (body.lastCenterX !== null) score *= 1 - Math.min(Math.abs(cx - body.lastCenterX) * 3, 0.9);
+    if (score > bestScore) { bestScore = score; best = p; }
+  }
+  return best;
+}
+
+function handPoint(lm, wr, pi, ix) {
+  const w = lm[wr], p = lm[pi], i = lm[ix];
+  if (vis(w) < 0.35) return null;
+  const mx = (p.x + i.x) / 2, my = (p.y + i.y) / 2;
+  return { x: w.x + (mx - w.x) * 1.3, y: w.y + (my - w.y) * 1.3 };
+}
+
+function updateBody(poses, tSec) {
+  body.poseCount = poses.length;
+  const lm = selectPose(poses);
+  if (!lm || vis(lm[LM.L_SH]) < 0.5 || vis(lm[LM.R_SH]) < 0.5) {
+    body.ok = false; body.lm = lm; KEYS.forEach(resetPoint);
+    return;
+  }
+  const r = frameRect(), map = (x, y) => toScreen(x, y, r);
+  body.lm = lm; body.ok = true;
+  const a = map(lm[LM.L_SH].x, lm[LM.L_SH].y), b = map(lm[LM.R_SH].x, lm[LM.R_SH].y);
+  body.C = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  body.sw = Math.hypot(a.x - b.x, a.y - b.y);
+  body.swNorm = Math.abs(lm[LM.L_SH].x - lm[LM.R_SH].x);
+  body.lastCenterX = (lm[LM.L_SH].x + lm[LM.R_SH].x) / 2;
+  feedPoint("T", (lm[LM.L_SH].x + lm[LM.R_SH].x) / 2, (lm[LM.L_SH].y + lm[LM.R_SH].y) / 2, tSec, map);
+  for (const [side, wr, pi, ix] of [["L", LM.L_WR, LM.L_PI, LM.L_IN], ["R", LM.R_WR, LM.R_PI, LM.R_IN]]) {
+    const hp = handPoint(lm, wr, pi, ix);
+    if (!hp) { resetPoint(side); continue; }
+    feedPoint(side, hp.x, hp.y, tSec, map);
+  }
+}
+
+/* Mouse mode: the mouse is your right hand; the left hand mirrors it; the mouse's x also moves the upper body. */
+window.addEventListener("pointerdown",e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true});
+const mouse = { x: 0, y: 0, active: false };
+window.addEventListener("pointermove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
+let lastMouseFeed = 0;
+function updateMouseBody(now) {
+  if (!mouse.active) { body.ok = false; return; }
+  if (now - lastMouseFeed < 33) return;      // ~30 Hz, like a camera
+  lastMouseFeed = now;
+  const tSec = now / 1000, map = (x, y) => ({ x: x * W, y: y * H });
+  body.ok = true; body.sw = Math.min(W*.24,H*.17); body.C = { x: W / 2, y: H * 0.5 };
+  feedPoint("R", mouse.x / W, mouse.y / H, tSec, map);
+  feedPoint("L", (2 * body.C.x - mouse.x) / W, mouse.y / H, tSec, map);
+  const tx = S.phase === "play" && currentForm() && currentForm().kind === "shift" ? mouse.x : body.C.x;
+  feedPoint("T", tx / W, body.C.y / H, tSec, map);
+}
+
+/* ---------- Game state ---------- */
+const S = {
+  phase: "intro", mode: "seated",
+  alignOkSince: 0, alignStart: 0, calStep: 0, calStart: 0, calSub: "intro", lastGain: 0,
+  ext: { left: 2, right: 2, up: 2 }, shift: { left: 0.5, right: 0.5 }, torsoBase: null,
+  countdownStart: 0, lastCount: 0,
+  forms: [], formIdx: 0, sub: "intro", subStart: 0, u: 0, rate: 1, anchor: null, qi: 0,
+  M: null, popups: [], swayWarnUntil: 0, fastWarnUntil: 0, hintUntil: 0
+};
+
+const CAL_STEPS = {
+  seated: [
+    { key: "left",  kind: "reach", ready: "Next: reach to your LEFT 👈",  text: "Reach LEFT — and hold 👈",  voice: "Get ready. When you're ready, gently reach out to your left, as far as is comfortable." },
+    { key: "right", kind: "reach", ready: "Next: reach to your RIGHT 👉", text: "Reach RIGHT — and hold 👉", voice: "Nice. Now get ready to reach to your right." },
+    { key: "up",    kind: "reach", ready: "Next: reach UP high ☝️",       text: "Reach UP — and hold ☝️",    voice: "Great. Last one. Get ready to reach up high." }
+  ],
+  standing: [
+    { key: "up",    kind: "reach", ready: "Next: reach UP high ☝️",       text: "Reach UP — and hold ☝️",    voice: "Get ready. Hold the chair with one hand if you like, and gently reach up high with the other." },
+    { key: "left",  kind: "shift", ready: "Next: lean your weight to the LEFT 👈",  text: "Shift your weight LEFT — slowly 👈",  voice: "Now, keeping your feet where they are, slowly shift your weight to your left. Only as far as feels steady." },
+    { key: "right", kind: "shift", ready: "Next: lean your weight to the RIGHT 👉", text: "Shift your weight RIGHT — slowly 👉", voice: "Good. Come back to the middle. Now slowly shift your weight to your right." }
+  ]
+};
+
+/* ---------- The forms ----------
+   Targets are in shoulder-widths relative to an anchor (x → right on screen, y → up).
+   The user's LEFT hand appears on the LEFT of the (mirrored) screen, so it gets negative x. */
+const TAU = Math.PI * 2;
+const ease = (t) => (1 - Math.cos(TAU * t)) / 2;     // 0 → 1 → 0, gentle at both ends
+const G = { reachX: 1.6, reachUp: 1.6, shiftAmp: 0.35 };
+const FORMS = {
+  rise: {
+    name: "Raise the Hands", zh: "起势", icon: "🌅", kind: "lift", anchor: "C",
+    voice: "Raise the hands. Follow the two lights. Slowly lift both hands to shoulder height, then let them float down.",
+    targets(t) { const y = -1.4 + 1.45 * ease(t); return [{ who: "L", x: -0.6, y }, { who: "R", x: 0.6, y }]; },
+    breath: (t) => t < 0.5 ? "Breathe in…" : "Breathe out…"
+  },
+  cloud: {
+    name: "Cloud Hands", zh: "云手", icon: "☁️", kind: "circle", anchor: "C",
+    voice: "Cloud hands. Follow the light with either hand, drawing a big slow circle in front of you.",
+    targets(t) {
+      const rx = clamp(G.reachX * 0.85, 0.8, 2.2), ry = clamp(rx * 0.45, 0.45, 0.8);
+      return [{ who: "any", x: -rx * Math.sin(TAU * t), y: -0.25 + ry * Math.cos(TAU * t) }];
+    },
+    breath: (t) => t < 0.5 ? "Breathe in…" : "Breathe out…"
+  },
+  shift: {
+    name: "Shift the Weight", zh: "左右移重心", icon: "⚖️", kind: "shift", anchor: "T",
+    voice: "Shift the weight. Keep your feet still, hold the chair if you like, and let your upper body follow the light slowly from side to side.",
+    targets(t) { return [{ who: "T", x: G.shiftAmp * Math.sin(TAU * t), y: 0 }]; },
+    breath: (t) => (t < 0.25 || (t >= 0.5 && t < 0.75)) ? "Breathe out…" : "Breathe in…"
+  },
+  sky: {
+    name: "Hold Up the Sky", zh: "双手托天", icon: "🙌", kind: "lift", anchor: "C",
+    voice: "Hold up the sky. Follow the lights as both hands rise up high, then slowly come back down.",
+    targets(t) {
+      const top = clamp(G.reachUp, 0.9, 2.4), s = ease(t), y = -0.9 + (top + 0.9) * s, x = 0.45 - 0.12 * s;
+      return [{ who: "L", x: -x, y }, { who: "R", x, y }];
+    },
+    breath: (t) => t < 0.5 ? "Breathe in…" : "Breathe out…"
+  },
+  embrace: {
+    name: "Circle the Moon", zh: "抱球画圈", icon: "🌕", kind: "circle", anchor: "C",
+    voice: "Circle the moon. Each hand follows its own light, drawing two circles together, like holding a big ball.",
+    targets(t) {
+      const rr = clamp(G.reachX * 0.32, 0.45, 0.85), c = 0.75, cy = -0.2;
+      const dx = rr * Math.sin(TAU * t), y = cy + rr * Math.cos(TAU * t);
+      return [{ who: "L", x: -c - dx, y }, { who: "R", x: c + dx, y }];
+    },
+    breath: (t) => t < 0.5 ? "Breathe in…" : "Breathe out…"
+  }
+};
+const FORM_ORDER = { seated: ["rise", "cloud", "sky", "embrace"], standing: ["rise", "cloud", "shift", "sky", "embrace"] };
+function currentForm() { return FORMS[S.forms[S.formIdx]]; }
+function cycleMs(f) {
+  if (f.kind === "circle") return 360 / CFG.orbit_speed_deg_per_sec * 1000;
+  if (f.kind === "shift") return CFG.shift_cycle_ms;
+  return CFG.lift_cycle_ms;
+}
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function tol() { return CFG.tracking_tolerance_px * (frameRect().h / 720); }
+
+/** Screen positions of the current form's targets at phase t. */
+function targetsAt(f, t) {
+  const r = frameRect(), A = S.anchor, m = 50;
+  return f.targets(t).map(g => ({ who: g.who,
+    x: clamp(A.x + g.x * A.sw, r.x + m, r.x + r.w - m),
+    y: clamp(A.y - g.y * A.sw, r.y + m + 70, Math.min(r.y + r.h - m,H-96)) }));
+}
+function pointFor(who, tg) {
+  if (who === "any") {if(MOUSE)return body.pt.R?"R":null;
+    const c = ["L", "R"].map(k => body.pt[k] ? { k, d: Math.hypot(body.pt[k].x - tg.x, body.pt[k].y - tg.y) } : null).filter(Boolean);
+    if (!c.length) return null; c.sort((a, b) => a.d - b.d); return c[0].k;
+  }
+  return body.pt[who] ? who : null;
+}
+
+function goPhase(p) {
+  S.phase = p;
+ $("setup").classList.toggle("hidden",!["align","cal","safety"].includes(p));
+ $("skip").hidden=p!=="cal";
+ if(p==="results")release();
+
+  $("hud").classList.toggle("hidden", p !== "play");
+  if (p !== "play") breath("");
+  if (p === "mode") { show("mode"); banner(""); say("Would you like to sit or stand?"); }
+  if (p === "safety") { show("safety"); banner(""); say("Before you stand, please stand behind a sturdy chair. You can hold the back of it at any time."); }
+  if (p === "align") { show(null); banner("Fit your head and shoulders inside the outline"); say("Please fit your head and shoulders inside the green outline."); S.alignOkSince = 0; S.alignStart = performance.now(); }
+  if (p === "cal") {
+    show(null); S.calStep = 0; S.calSub = "intro"; S.calStart = performance.now();
+    S.ext = { left: 0, right: 0, up: 0 }; S.shift = { left: 0, right: 0 };
+    S.torsoBase = body.pt.T ? { ...body.pt.T } : null;
+    banner("Great! Now let's see how far you can comfortably move");
+    say("Great! Now let's see how far you can comfortably move. Go slowly, and only as far as feels good.");
+  }
+  if (p === "countdown") { show("countdown"); banner(""); S.countdownStart = performance.now(); S.lastCount = 0; say("Let's begin. Relax your shoulders."); }
+  if (p === "play") { show(null); banner(""); startSession(); }
+  if (p === "results") { show("results"); banner(""); stopEffects(); renderResults(); say("Session complete. Well done. Take a gentle breath."); }
+}
+
+/* ---------- Align / calibration ---------- */
+function alignCheck() {
+  if (MOUSE) return mouse.active ? null : "Move the mouse over the page";
+  if (!body.lm) return "Step into view of the camera";
+  const lm = body.lm;
+  if (vis(lm[LM.NOSE]) < 0.5 || vis(lm[LM.L_SH]) < 0.5 || vis(lm[LM.R_SH]) < 0.5) return "Make sure your head and shoulders are visible";
+  const cx = (lm[LM.L_SH].x + lm[LM.R_SH].x) / 2;
+  if (cx < 0.33 || cx > 0.67) return "Move a little toward the centre";
+  if (body.swNorm > 0.36) return "Please move back a little";
+  if (body.swNorm < 0.09) return "Please come a little closer";
+  return null;
+}
+
+function armLengthInSw() {
+  const lm = body.lm; if (!lm || !body.sw) return 2.0;
+  const r = frameRect(); const d = (i, j) => { const a = toScreen(lm[i].x, lm[i].y, r), b = toScreen(lm[j].x, lm[j].y, r); return Math.hypot(a.x - b.x, a.y - b.y); };
+  const ls = [];
+  if (vis(lm[LM.L_EL]) > 0.5 && vis(lm[LM.L_WR]) > 0.5) ls.push(d(LM.L_SH, LM.L_EL) + d(LM.L_EL, LM.L_WR));
+  if (vis(lm[LM.R_EL]) > 0.5 && vis(lm[LM.R_WR]) > 0.5) ls.push(d(LM.R_SH, LM.R_EL) + d(LM.R_EL, LM.R_WR));
+  if (!ls.length) return 2.0;
+  return Math.max(1.2, Math.min(3.2, Math.max(...ls) / body.sw));
+}
+
+function recordCal(step) {
+  if (!body.ok || !body.sw) return;
+  const before = S.ext.left + S.ext.right + S.ext.up + S.shift.left + S.shift.right;
+  if (step.kind === "reach") {
+    for (const h of [body.pt.L, body.pt.R]) {
+      if (!h) continue;
+      S.ext.left  = Math.max(S.ext.left,  (body.C.x - h.x) / body.sw);
+      S.ext.right = Math.max(S.ext.right, (h.x - body.C.x) / body.sw);
+      S.ext.up    = Math.max(S.ext.up,    (body.C.y - h.y) / body.sw);
+    }
+  } else if (body.pt.T && S.torsoBase) {
+    const dx = (body.pt.T.x - S.torsoBase.x) / body.sw;
+    if (step.key === "left") S.shift.left = Math.max(S.shift.left, -dx);
+    else S.shift.right = Math.max(S.shift.right, dx);
+  }
+  const after = S.ext.left + S.ext.right + S.ext.up + S.shift.left + S.shift.right;
+  if (after > before + 0.02) S.lastGain = performance.now();
+}
+
+function finishCalibration() {
+  for (const k of ["left", "right", "up"]) S.ext[k] = S.ext[k] > 0.3 ? clamp(S.ext[k], 0.6, 3.5) : 1.2;
+  if (S.mode === "standing") {
+    const a = armLengthInSw() * 0.9; S.ext.left = S.ext.right = a;
+    for (const k of ["left", "right"]) S.shift[k] = S.shift[k] > 0.08 ? clamp(S.shift[k], 0.1, 1.0) : 0.3;
+  }
+  if (body.ok) {   // hand left the top of the camera view → estimate "up" from side reach (never beyond the view)
+    const r = frameRect(), roomUp = (body.C.y - r.y - 50) / body.sw, side = Math.max(S.ext.left, S.ext.right);
+    if (S.ext.up < side * 0.8) S.ext.up = Math.min(side, roomUp);
+  }
+}
+
+/* ---------- Session ---------- */
+function newMetrics() {
+  return { t: 0, acc: 0, zone: 0, smooth: 0, smoothT: 0, nominal: 0, run: 0, stable: 0, stableT: 0, shiftAcc: 0, shiftT: 0, reps: 0, fastCount: 0 };
+}
+function startSession() { lastPlay=0;leaves=[];trails={L:[],R:[]};
+  G.reachX = Math.min(S.ext.left, S.ext.right) * CFG.reach_scale;
+  G.reachUp = S.ext.up * CFG.reach_scale;
+  G.shiftAmp = Math.min(S.shift.left, S.shift.right) * CFG.shift_range_scale;
+  S.forms = FORM_ORDER[S.mode]; S.formIdx = -1; S.qi = 0; S.M = newMetrics(); S.popups = []; S.started = performance.now();
+  unlockAudio();
+  nextForm(performance.now());
+}
+function nextForm(now) {
+  S.formIdx++;S.travel=0;S.good=0;S.lastPos={};S.samples=0;
+  if (S.formIdx >= S.forms.length) { finishSession(); return; }
+  const f = currentForm();
+  S.sub = "intro"; S.subStart = now; S.u = 0; S.rate = 0;
+  reanchor(f);
+  banner(f.kind==="shift"?"Follow the light with your shoulders":f===FORMS.cloud?"Trace the circle with one hand":MOUSE?"Follow the right light. The other hand mirrors you.":"Follow both lights with your hands"); say(f.voice); sfx.form(); breath("");updateHud();
+  updateHud();
+}
+function reanchor(f) {
+  const src = f.anchor === "T" ? body.pt.T : body.C;
+  if (body.ok && src) S.anchor = { x: src.x, y: src.y, sw: body.sw };
+  else if (!S.anchor) S.anchor = { x: W / 2, y: H * 0.5, sw: H * 0.17 };
+}
+
+const PRAISE = ["Beautiful", "Lovely and smooth", "Nice and steady", "Wonderful flow", "Very calm"];
+function popup(x, y, text, color = "#0F766E") { S.popups.push({ x, y, text, color, t: performance.now() }); }
+
+let lastPlay = 0;
+function playUpdate(now) {
+  const dt = lastPlay ? Math.min((now - lastPlay) / 1000, 0.1) : 0; lastPlay = now;
+  const f = currentForm(); if (!f) return;
+  if (S.sub === "intro") {
+    if (now - S.subStart < 1200) reanchor(f);      // settle the anchor while the person gets ready
+    if (now - S.subStart > CFG.form_intro_ms) { S.sub = "run"; banner(""); }
+    return;
+  }
+  const M = S.M, T = tol(), cyc = cycleMs(f);
+  const t = S.u % 1, tgs = targetsAt(f, t);
+  // ---- follow + wait factor ----
+  let waits = [], anyTracked = false;
+  for (const tg of tgs) {
+    const k = pointFor(tg.who, tg); tg.k = k;
+    if (!k) { delete S.lastPos[tg.who]; waits.push(0); tg.d = Infinity; continue; }
+    anyTracked = true;
+    const p = body.pt[k], d = Math.hypot(p.x - tg.x, p.y - tg.y); tg.d = d; tg.in = d <= T;
+    const acc = clamp(1 - d / (T * 1.6), 0, 1);
+    const old=S.lastPos[tg.who];
+ if(old && tg.in && old.k===k){
+ const dx=tg.x-old.tx,dy=tg.y-old.ty,len=Math.hypot(dx,dy);
+ if(len>.001)S.travel+=Math.max(0,Math.min(len*2,((p.x-old.x)*dx+(p.y-old.y)*dy)/len))/S.anchor.sw/tgs.length;
+ }
+ S.lastPos[tg.who]={x:p.x,y:p.y,tx:tg.x,ty:tg.y,k};
+ M.acc += acc * dt; M.zone += (tg.in ? 1 : 0) * dt; M.t += dt;
+    if (f.kind === "shift") { M.shiftAcc += acc * dt; M.shiftT += dt; }
+    // smoothness sample from RAW jitter (+ moving too fast counts as not smooth)
+    const steady = 1 - clamp((body.jit[k] - CFG.jitter_floor) / CFG.jitter_range, 0, 1);
+    const fastNow = f.kind !== "shift" && body.vel[k] > CFG.too_fast_sw_per_s;
+    S.fastFor = fastNow ? (S.fastFor || 0) + dt * 1000 / tgs.length : 0;
+    const tooFast = S.fastFor > CFG.too_fast_hold_ms;
+    M.smooth += steady * (tooFast ? 0.8 : 1) * dt; M.smoothT += dt;
+    if (tooFast && now > S.fastWarnUntil) { S.fastWarnUntil = now + CFG.too_fast_cooldown_ms; M.fastCount++; banner("A little slower — let the light lead 🌿", true); S.hintUntil = now + 2500; }
+    waits.push(!CFG.enable_dynamic_pacing ? 1 : d <= T * 1.3 ? 1 : d >= T * 2.4 ? CFG.wait_min_rate : 1 - (1 - CFG.wait_min_rate) * (d - T * 1.3) / (T * 1.1));   // V3.4: starts slowing later and more gradually
+  }
+  S.samples+=dt;
+ if(tgs.every(t=>t.in))S.good+=dt;
+ let rate = anyTracked && !waits.includes(0) ? waits.reduce((a, b) => a + b, 0) / waits.length : 0;
+  // ---- standing balance: upper body should stay calm during the arm forms ----
+  if (S.mode === "standing" && f.kind !== "shift" && body.pt.T && !MOUSE) {
+    const swaying = body.vel.T > CFG.sway_sw_per_s;
+    M.stable += (swaying ? 0 : 1) * dt; M.stableT += dt;
+    if (swaying) {
+      rate *= 0.5;
+      if (now > S.swayWarnUntil) { S.swayWarnUntil = now + 5000; banner("Slow and steady — stay comfortable. Hold the chair if you like.", true); S.hintUntil = now + 3000; }
+    }
+  }
+  if (body.ok && waits.includes(0) && now>S.hintUntil){banner("Bring your hands back into view",true); S.hintUntil=now+1700;} if (!body.ok && now > S.hintUntil) { banner(MOUSE ? "Move the mouse over the page" : "We can't see you — please come back into view", true); S.hintUntil = now + 1500; }
+  if (S.hintUntil && now > S.hintUntil && body.ok) { S.hintUntil = 0; banner(""); }
+  S.rate = S.rate + (rate - S.rate) * Math.min(1, dt * 2.2);   // ease speed changes so the light never jerks
+  const du = S.rate * dt * 1000 / cyc;
+  const before = Math.floor(S.u);
+  S.u += du; M.run += dt; M.nominal += du * cyc / 1000;
+  if(S.travel>.05) S.qi += tgs.reduce((s, tg) => s + (tg.in ? 1 : 0), 0) / tgs.length * dt * 10 * (0.5 + 0.5 * clamp(S.rate, 0, 1));
+  if (Math.floor(S.u) > before) {
+    if(S.travel>(f.kind==="shift"?G.shiftAmp*.52:.34)&& S.good>=S.samples*.18){
+ M.reps++; M.credit=(M.credit||0)+1;sfx.chime(); driftLeaf(now);
+    const p = tgs[0]; popup(p.x, p.y, PRAISE[Math.floor(Math.random() * PRAISE.length)]);
+ }else banner("Follow the center of the light as it moves",true);
+ S.samples=S.good=S.travel=0; S.lastPos={};M.cycles=(M.cycles||0)+1;S.hintUntil=now+2000;
+  }
+  breath(f.breath(S.u % 1));
+  if (S.u >= CFG.reps_per_form) { sfx.bell(); nextForm(now); return; }
+  updateHud();
+}
+
+function updateHud() {
+  const f = currentForm(); if (!f) return;
+  const rep = Math.min(CFG.reps_per_form, Math.floor(S.u) + 1);
+  $("hud-form").textContent = `${S.formIdx+1}/${S.forms.length}  ·  ${f.name}  ·  ${rep}/${CFG.reps_per_form}`;
+  $("hud-qi").textContent = `Leaves · ${S.M.reps}`;
+}
+
+let lastMetrics = null, sitePoints = "";
+function finishSession() {
+  const M = S.M, dur = Math.round((performance.now() - S.started) / 1000);
+  const follow = M.t ? M.acc / M.t : 0;
+  const smooth = M.smoothT ? M.smooth / M.smoothT : 0;
+  const flow = M.run ? clamp(M.nominal / M.run, 0, 1) : 0;
+  const balance = S.mode === "standing" ? ((M.stableT ? M.stable / M.stableT : 1) * 0.5 + (M.shiftT ? M.shiftAcc / M.shiftT : follow) * 0.5) : null;
+  const w = CFG.smoothness_weight;
+  // Same payload shape as Garden Harvest / RFP (not sent anywhere in this prototype)
+  lastMetrics = {
+    game_code: "game_02", game_slug: "taichiflow-balance", difficulty_tier: TIER_NAME, duration_seconds: dur,
+    score: Math.round(100 * (w * smooth + (1 - w) * follow)*(M.credit||0)/Math.max(1,M.cycles||0)),
+    played_date_local: new Date().toLocaleDateString("en-CA"),
+    metrics_json: {
+      mode: S.mode, input: MOUSE ? "mouse" : "camera", forms_completed: Math.min(S.formIdx, S.forms.length), reps_completed: M.reps,
+      avg_tracking_accuracy: +follow.toFixed(2), time_in_zone: M.t ? +(M.zone / M.t).toFixed(2) : 0,
+      smoothness_score: +smooth.toFixed(2), flow_score: +flow.toFixed(2),
+      balance_shift_score: balance === null ? null : +balance.toFixed(2),
+      slow_down_prompts: M.fastCount, qi: Math.round(S.qi),
+      calibrated_reach_sw: { left: +S.ext.left.toFixed(2), right: +S.ext.right.toFixed(2), up: +S.ext.up.toFixed(2) },
+      calibrated_shift_sw: S.mode === "standing" ? { left: +S.shift.left.toFixed(2), right: +S.shift.right.toFixed(2) } : null
+    }
+  };
+  console.log("[PlayRealm] session payload", lastMetrics);
+  sitePoints = Players.award("tai-chi-flow", M.reps * 50);   // website points
+  goPhase("results");
+}
+
+function stars(v) { const n = v >= 0.85 ? 5 : v >= 0.7 ? 4 : v >= 0.55 ? 3 : v >= 0.4 ? 2 : 1; return "★".repeat(n) + "☆".repeat(5 - n); }
+function renderResults() {
+  const m = lastMetrics; if (!m) return;
+  const j = m.metrics_json;
+  $("res-points").innerHTML = sitePoints;
+  const mins = `${Math.floor(m.duration_seconds / 60)}:${String(m.duration_seconds % 60).padStart(2, "0")}`;
+  $("res-line").textContent = j.reps_completed ? "Well done. Each bamboo leaf marks a completed movement." : "Thank you for taking a moment to move.";
+ const stats=[["Time",mins],["Bamboo leaves",j.reps_completed],["Harmony",m.score+" / 100"],["Follow the light",Math.round(j.avg_tracking_accuracy*100)+"%"],
+  ["Smoothness",stars(j.smoothness_score)],["Calm pace",stars(j.flow_score)]];
+ if(j.balance_shift_score!==null)stats.push(["Balance",stars(j.balance_shift_score)]);
+  $("res-stats").innerHTML = stats.map(([k, v]) => `<div class="stat">${k}<div class="v">${v}</div></div>`).join("");
+}
+
+/* ---------- Dwell (hover 1.5 s to click) ---------- */
+const dwell = { L: { el: null, start: 0 }, R: { el: null, start: 0 }, cooldownUntil: 0 };
+function dwellUpdate(now) {
+  const allow = !MOUSE && ["mode", "safety", "play","rest"].includes(S.phase);
+  const active = new Set();
+  for (const side of ["L", "R"]) {
+    const h = body.pt[side], d = dwell[side];
+    let el = null;
+    if (allow && h && now > dwell.cooldownUntil) {
+      const hit = document.elementFromPoint(h.x, h.y);
+      el = hit ? hit.closest(".dwell") : null;
+      if (el && el.offsetParent === null) el = null;
+    }
+    if (el !== d.el) { d.el = el; d.start = now; }
+    if (el) {
+      active.add(el);
+      const p = clamp((now - d.start) / CFG.dwell_ms, 0, 1);
+      d.progress = p;
+      if (p >= 1) { d.el = null; dwell.cooldownUntil = now + 1000; el.click(); }
+    } else d.progress = 0;
+  }
+  if (!allow && !dwell.wasActive) return;
+  dwell.wasActive = allow;
+  document.querySelectorAll(".dwell").forEach(el => {
+    const f = el.querySelector(".fill"); if (!f) return;
+    let p = 0; for (const s of ["L", "R"]) if (dwell[s].el === el) p = Math.max(p, dwell[s].progress || 0);
+    f.style.width = (active.has(el) ? p * 100 : 0) + "%";
+  });
+}
+
+/* ---------- Drawing ---------- */
+let leaves=[],trails={L:[],R:[]}
+function driftLeaf(now){leaves.push({x:S.M.reps%2?.8:.18,side:S.M.reps%2?-1:1,now})}
+function drawBackground(){
+ ctx.clearRect(0,0,W,H)
+ if(S.phase!=="play")return
+ const now=performance.now()
+ ctx.fillStyle="rgba(255,251,233,.28)";ctx.fillRect(0,0,W,H)
+ leaves=leaves.filter(b=>now-b.now<3600)
+ for(const b of leaves){
+ const t=(now-b.now)/3600
+ ctx.save();ctx.globalAlpha=Math.min(1,t*6,(1-t)*4)
+ ctx.translate(W*(b.x+b.side*(.06*t+.04*Math.sin(t*10))),H*(.08+.69*t))
+ ctx.rotate(b.side*(.38+.9*Math.sin(9*t)))
+ const scale=Math.min(W,H)/730;ctx.scale(scale*(.8+.2*Math.cos(10*t)),scale)
+ ctx.fillStyle="#44814c";ctx.strokeStyle="#fff3af";ctx.lineWidth=1.5
+ ctx.beginPath();ctx.moveTo(-37,6);ctx.bezierCurveTo(-9,-16,13,-9,40,-5);ctx.bezierCurveTo(15,0,-7,18,-37,6);ctx.fill();ctx.stroke()
+ ctx.beginPath();ctx.moveTo(-42,9);ctx.quadraticCurveTo(-11,0,29,-5);ctx.stroke();ctx.restore()
+ }
+ for(const k of ["L","R"]){
+ const p=body.disp[k],f=currentForm()
+ if(!p||f.kind==="shift"||(MOUSE&&k==="L"&&f===FORMS.cloud))continue
+ let a=trails[k];a.push({...p,now});while(a.length&&now-a[0].now>560)a.shift()
+ ctx.save();ctx.lineCap="round"   // V3.4: no shadowBlur (very slow on integrated graphics); a wide soft stroke gives the glow
+ for(let i=1;i<a.length;i++){ctx.globalAlpha=i/a.length*.35;ctx.strokeStyle="#ffe58c";ctx.lineWidth=8+i/a.length*14;ctx.beginPath();ctx.moveTo(a[i-1].x,a[i-1].y);ctx.lineTo(a[i].x,a[i].y);ctx.stroke()}
+ for(let i=1;i<a.length;i++){ctx.globalAlpha=i/a.length*.9;ctx.strokeStyle="#fff1ae";ctx.lineWidth=2+i/a.length*9;ctx.beginPath();ctx.moveTo(a[i-1].x,a[i-1].y);ctx.lineTo(a[i].x,a[i].y);ctx.stroke()}
+ ctx.restore()
+ }
+}
+function drawSilhouette(ok) {
+  const r = frameRect();
+  const cx = r.x + r.w / 2, sy = r.y + r.h * 0.5, sw = r.h * 0.34;
+  ctx.save();
+  ctx.lineWidth = 8; ctx.strokeStyle = ok ? "#15803D" : "rgba(21,128,61,0.55)";
+  ctx.fillStyle = ok ? "rgba(21,128,61,0.35)" : "rgba(21,128,61,0.08)";
+  ctx.setLineDash(ok ? [] : [18, 12]);
+  ctx.beginPath(); ctx.arc(cx, sy - sw * 0.75, sw * 0.32, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - sw * 0.9, r.y + r.h * 0.95);
+  ctx.quadraticCurveTo(cx - sw * 0.95, sy, cx - sw * 0.25, sy - sw * 0.25);
+  ctx.lineTo(cx + sw * 0.25, sy - sw * 0.25);
+  ctx.quadraticCurveTo(cx + sw * 0.95, sy, cx + sw * 0.9, r.y + r.h * 0.95);
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawHoldProgress(p) {
+  p = clamp(p, 0, 1);
+  const r = frameRect(), cx = W / 2, cy = r.y + r.h * 0.5 - r.h * 0.34 * 0.75;
+  ctx.save(); ctx.strokeStyle = "#15803D"; ctx.lineWidth = 12; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(cx, cy, r.h * 0.34 * 0.32 + 18, -Math.PI / 2, -Math.PI / 2 + p * TAU); ctx.stroke();
+  ctx.restore();
+}
+
+function drawCalGuide(now) {
+  const steps = CAL_STEPS[S.mode], step = steps[S.calStep]; if (!step || !body.ok || S.calSub === "intro") return;
+  const recording = S.calSub === "record";
+  const p = recording ? clamp((now - S.calStart) / CFG.stretch_step_ms, 0, 1) : 0;
+  const o = step.kind === "shift" && body.pt.T ? (S.torsoBase || body.pt.T) : body.C;
+  const L = body.sw * (step.kind === "shift" ? 0.7 : 1.8);
+  const [tx, ty] = step.key === "left" ? [o.x - L, o.y] : step.key === "right" ? [o.x + L, o.y] : [o.x, o.y - L];
+  ctx.save(); ctx.strokeStyle = "rgba(15,118,110,0.8)"; ctx.lineWidth = 14; ctx.lineCap = "round"; ctx.setLineDash([2, 26]);
+  ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(tx, ty); ctx.stroke();
+  ctx.setLineDash([]);
+  if (step.kind === "shift" && body.pt.T) drawTorso(body.pt.T, true);
+  ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.beginPath(); ctx.arc(W / 2, H - 90, 58, 0, TAU); ctx.fill();
+  ctx.strokeStyle = "#D1D5DB"; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(W / 2, H - 90, 46, 0, TAU); ctx.stroke();
+  if (recording) { ctx.strokeStyle = "#15803D"; ctx.beginPath(); ctx.arc(W / 2, H - 90, 46, -Math.PI / 2, -Math.PI / 2 + p * TAU); ctx.stroke(); }
+  ctx.font = "bold 26px system-ui"; ctx.fillStyle = "#1F2933"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(recording ? `${S.calStep + 1}/${steps.length}` : "Ready", W / 2, H - 90);
+  ctx.restore();
+}
+
+/* The light trail for the current form, the glowing orbs, and the "tolerance" halo. */
+const trailCache = { key: "", c: null }, orbSprites = {};
+function orbSprite(inZ) {
+  const k = inZ ? "in" : "out"; if (orbSprites[k]) return orbSprites[k];
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  const glow = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  glow.addColorStop(0, inZ ? "rgba(253,224,71,0.95)" : "rgba(255,255,255,0.95)");
+  glow.addColorStop(0.35, inZ ? "rgba(245,158,11,0.55)" : "rgba(45,212,191,0.5)");
+  glow.addColorStop(1, "rgba(45,212,191,0)");
+  g.fillStyle = glow; g.fillRect(0, 0, 128, 128);
+  return orbSprites[k] = c;
+}
+function drawFlow(now) {
+  const f = currentForm(); if (!f || !S.anchor) return;
+  const T = tol(), t = S.u % 1, intro = S.sub === "intro";
+  // V3.4: the trail only changes when the form or its anchor changes, so it is drawn once and reused.
+  const key = [S.formIdx, Math.round(S.anchor.x), Math.round(S.anchor.y), Math.round(S.anchor.sw), W, H, Math.round(T)].join(",");
+  if (trailCache.key !== key) {
+    const c = trailCache.c || (trailCache.c = document.createElement("canvas"));
+    c.width = W; c.height = H; const g = c.getContext("2d");
+    const N = 72, paths = [];
+    for (let i = 0; i <= N; i++) targetsAt(f, i / N).forEach((p, j) => { (paths[j] = paths[j] || []).push(p); });
+    g.lineCap = "round"; g.lineJoin = "round";
+    for (const path of paths) {
+      g.strokeStyle = "rgba(3,63,63,0.42)"; g.lineWidth = Math.max(14, T * 0.35);
+      g.beginPath(); path.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.stroke();
+      g.strokeStyle = "rgba(255,255,255,0.7)"; g.lineWidth = 3; g.setLineDash([4, 14]);
+      g.beginPath(); path.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.stroke(); g.setLineDash([]);
+    }
+    trailCache.key = key;
+  }
+  ctx.drawImage(trailCache.c, 0, 0, W, H);
+  ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+  // the next stretch of trail ahead of the light glows a little brighter
+  if (!intro) {
+    const ahead = 0.18, M2 = 16, seg = [];
+    for (let i = 0; i <= M2; i++) targetsAt(f, (t + ahead * i / M2) % 1).forEach((p, j) => { (seg[j] = seg[j] || []).push(p); });
+    for (const s of seg) {
+      const g = ctx.createLinearGradient(s[0].x, s[0].y, s[s.length - 1].x, s[s.length - 1].y);
+      g.addColorStop(0, "rgba(245,158,11,0.55)"); g.addColorStop(1, "rgba(245,158,11,0)");
+      ctx.strokeStyle = g; ctx.lineWidth = Math.max(10, T * 0.22);
+      ctx.beginPath(); s.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+    }
+  }
+  const tgs = targetsAt(f, t), R = Math.max(18, frameRect().h * 0.033);
+  for (const tg of tgs) {
+    const k = pointFor(tg.who, tg), p = k ? body.pt[k] : null, d = p ? Math.hypot(p.x - tg.x, p.y - tg.y) : Infinity, inZ = d <= T;
+    // tolerance halo
+    ctx.fillStyle = inZ ? "rgba(21,128,61,0.12)" : "rgba(15,118,110,0.06)";
+    ctx.beginPath(); ctx.arc(tg.x, tg.y, T, 0, TAU); ctx.fill();
+    ctx.strokeStyle = inZ ? "rgba(21,128,61,0.45)" : "rgba(2,75,68,0.68)"; ctx.lineWidth = 2; ctx.stroke();
+    // a soft thread from hand to light when you are close but not on it
+    if (p && !inZ && d < T * 3) { ctx.strokeStyle = "rgba(2,75,68,0.68)"; ctx.lineWidth = 3; ctx.setLineDash([6, 10]); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tg.x, tg.y); ctx.stroke(); ctx.setLineDash([]); }
+    // the orb
+    const pulse = 1 + 0.08 * Math.sin(now / 400), gr = R * 2.6 * pulse;
+    ctx.drawImage(orbSprite(inZ), tg.x - gr, tg.y - gr, gr * 2, gr * 2);   // V3.4: pre-rendered glow
+    ctx.fillStyle = inZ ? "#F59E0B" : "#0F766E"; ctx.beginPath(); ctx.arc(tg.x, tg.y, R * 0.55, 0, TAU); ctx.fill();
+    if (tg.who === "T") { ctx.font = `${Math.round(R * 1.2)}px "Segoe UI Emoji","Apple Color Emoji",sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff"; ctx.fillText("☯", tg.x, tg.y + 1); }
+  }
+  ctx.restore();
+  if (f.kind === "shift" && body.pt.T) drawTorso(body.pt.T, false);
+}
+
+function drawTorso(p, cal) {
+  const R = Math.max(22, frameRect().h * 0.04);
+  ctx.save();
+  ctx.strokeStyle = "rgba(15,118,110,0.35)"; ctx.lineWidth = 4; ctx.setLineDash([8, 10]);
+  ctx.beginPath(); ctx.moveTo(p.x, p.y - R * 2.5); ctx.lineTo(p.x, p.y + R * 4); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.strokeStyle = "#7C3AED"; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.font = `bold ${Math.round(R * 0.6)}px system-ui`; ctx.fillStyle = "#5B21B6"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(cal ? "you" : "body", p.x, p.y + 1);
+  ctx.restore();
+}
+
+function drawPopups(now) {
+  S.popups = S.popups.filter(p => now - p.t < 1400);
+  for (const p of S.popups) {
+    const k = (now - p.t) / 1400;
+    ctx.save(); ctx.globalAlpha = 1 - k; ctx.font = "bold 30px system-ui,sans-serif"; ctx.textAlign = "center";
+    ctx.lineWidth = 6; ctx.strokeStyle = "#fff"; ctx.strokeText(p.text, p.x, p.y - 60 - k * 40);
+    ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y - 60 - k * 40); ctx.restore();
+  }
+}
+
+const handSprites = {};
+function handSprite(side, rad) {
+  const k = side + Math.round(rad); if (handSprites[k]) return handSprites[k];
+  const s = Math.ceil(rad * 2 + 10), c = document.createElement("canvas"); c.width = c.height = s; const g = c.getContext("2d");
+  g.fillStyle = "rgba(255,255,255,0.85)"; g.strokeStyle = side === "L" ? "#0F766E" : "#C2410C"; g.lineWidth = 6;
+  g.beginPath(); g.arc(s / 2, s / 2, rad, 0, TAU); g.fill(); g.stroke();
+  g.font = `${Math.round(rad * 1.1)}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("🖐️", s / 2, s / 2 + 2);
+  return handSprites[k] = c;
+}
+// V3.4: on screen the hands glide between camera updates (15–30 per second) at full screen rate.
+function updateDisplay(dtMs) {
+  const a = 1 - Math.exp(-dtMs / 45);
+  for (const k of KEYS) {
+    const p = body.pt[k];
+    if (!p) { body.disp[k] = null; continue; }
+    const d = body.disp[k];
+    if (!d || Math.hypot(p.x - d.x, p.y - d.y) > 250) body.disp[k] = { x: p.x, y: p.y };
+    else { d.x += (p.x - d.x) * a; d.y += (p.y - d.y) * a; }
+  }
+}
+function drawHands() {
+  const r = frameRect(), rad = Math.max(24, r.h * 0.04);
+  const f = S.phase === "play" ? currentForm() : null, dim = f && f.kind === "shift";
+  for (const side of ["L", "R"]) {
+    const h = body.disp[side]; if (!h) continue;
+    if (dbg.raw && body.raw[side]) { ctx.fillStyle = "rgba(220,38,38,0.8)"; ctx.beginPath(); ctx.arc(body.raw[side].x, body.raw[side].y, 7, 0, TAU); ctx.fill(); }
+    if (MOUSE && side === "L" && !(f && f.kind !== "shift" && f.targets(0).length === 2)) continue;   // mirrored hand only when a form needs two
+    ctx.save(); ctx.globalAlpha = dim ? 0.35 : 1;
+    const sp = handSprite(side, rad); ctx.drawImage(sp, h.x - sp.width / 2, h.y - sp.height / 2);
+    const p = dwell[side].progress || 0;
+    if (p > 0) { ctx.strokeStyle = "#15803D"; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(h.x, h.y, rad + 10, -Math.PI / 2, -Math.PI / 2 + p * TAU); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+
+const BONES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[15,19],[16,20],[0,11],[0,12]];
+function drawSkeleton() {
+  if (!body.lm || MOUSE) return; const r = frameRect(), lm = body.lm;
+  ctx.save(); ctx.strokeStyle = "rgba(37,99,235,0.8)"; ctx.lineWidth = 4;
+  for (const [a, b] of BONES) { if (vis(lm[a]) < 0.4 || vis(lm[b]) < 0.4) continue; const p = toScreen(lm[a].x, lm[a].y, r), q = toScreen(lm[b].x, lm[b].y, r); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+  ctx.restore();
+}
+
+/* ---------- Main loop ---------- */
+let fps = 0, frames = 0, fpsT = performance.now(), detects = 0, dps = 0;
+const dbg = { raw: false, skel: false };
+
+let lastDetect = 0, lastLoop = 0;
+function loop() {
+  const now = performance.now();
+  if (MOUSE) { if (!["intro","results"].includes(S.phase)) { const before = lastMouseFeed; updateMouseBody(now); if (lastMouseFeed !== before) detects++; } }
+  else if(!["intro","results","loading","safety"].includes(S.phase)) { let poses;try { poses=now-lastDetect>=30?pose.detect(video,now):null; if(poses)lastDetect=now } catch(e){release();goPhase("loading");show("loading");banner("");stopEffects();$("loading-text").textContent="Tracking interrupted";$("loading-sub").textContent="Try again from Home or use the mouse."} if (poses) { updateBody(poses, now / 1000); detects++; } }
+
+  updateDisplay(lastLoop ? Math.min(100, now - lastLoop) : 16); lastLoop = now;
+  drawBackground();
+  if (S.phase === "align") {
+    const issue = alignCheck(); if (!MOUSE) drawSilhouette(!issue);
+    if (!issue && now - S.alignStart > CFG.align_min_ms - CFG.align_hold_ms) {
+      if (!S.alignOkSince) { S.alignOkSince = now; S.alignShown = 0; }
+      const left = Math.ceil((CFG.align_hold_ms - (now - S.alignOkSince)) / 1000);
+      if (left > 0 && left !== S.alignShown) { S.alignShown = left; banner(`Perfect — stay right there… ${left}`); }
+      drawHoldProgress((now - S.alignOkSince) / CFG.align_hold_ms);
+      if (now - S.alignOkSince > CFG.align_hold_ms) { sfx.ok(); goPhase("cal"); }
+    } else if (issue) { if (S.alignOkSince || S.lastIssue !== issue) banner(issue); S.lastIssue = issue; S.alignOkSince = 0; }
+  } else if (S.phase === "cal") {
+    drawCalGuide(now);
+    const steps = CAL_STEPS[S.mode], el = now - S.calStart, step = steps[S.calStep];
+    if (S.calSub === "intro" && el > CFG.stretch_intro_ms) {
+      S.calSub = "prep"; S.calStart = now; banner(step.ready); say(step.voice);
+    } else if (S.calSub === "prep" && el > CFG.stretch_prep_ms) {
+      if (step.kind === "shift" && body.pt.T && (!S.torsoBase || S.calStep > 0 && steps[S.calStep - 1].kind !== "shift")) S.torsoBase = { ...body.pt.T };
+      S.calSub = "record"; S.calStart = now; S.lastGain = now; banner(step.text); sfx.tick();
+    } else if (S.calSub === "record") {
+      recordCal(step);
+      const settled = now - S.lastGain > 700;
+      if ((el > CFG.stretch_step_ms && settled) || el > CFG.stretch_step_ms + 2000) {
+        S.calStep++; S.calStart = now; S.calSub = "prep"; sfx.ok();
+        if (S.calStep >= steps.length) { finishCalibration(); goPhase("countdown"); }
+        else { banner(steps[S.calStep].ready); say(steps[S.calStep].voice); }
+      }
+    }
+  } else if (S.phase === "countdown") {
+    const n = 3 - Math.floor((now - S.countdownStart) / 1000);
+    if (n !== S.lastCount && n > 0) { S.lastCount = n; $("countdown").textContent = n; sfx.tick(); }
+    if (n <= 0) goPhase("play");
+  } else if (S.phase === "play") {
+    playUpdate(now);
+    if (S.phase === "play") { drawFlow(now); drawPopups(now); }
+  }
+  if (S.phase !== "play") lastPlay = 0;
+  if (dbg.skel) drawSkeleton();
+  if (!["intro","loading","results","safety"].includes(S.phase)) drawHands();
+  dwellUpdate(now); musicTick(now);
+
+  frames++;
+  if (now - fpsT > 1000) { fps = frames * 1000 / (now - fpsT); dps = detects * 1000 / (now - fpsT); frames = 0; detects = 0; fpsT = now; updateDebug(); }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- Debug panel ---------- */
+function updateDebug() {
+  if (!$("debug") || $("debug").classList.contains("hidden")) return;
+  $("dbg-stats").innerHTML = `FPS ${fps.toFixed(0)} · track ${dps.toFixed(0)}/s · infer ${pose.inferMs.toFixed(1)} ms · ${MOUSE ? "mouse" : pose.delegate || "-"}<br>` +
+    `bench ${pose.bench || "-"}<br>` +
+    `load: camera ${((timing.camera || 0) / 1000).toFixed(1)}s · model ${((timing.model || 0) / 1000).toFixed(1)}s · init ${((timing.init || 0) / 1000).toFixed(1)}s<br>video ${video.videoWidth}×${video.videoHeight} · poses ${body.poseCount}/${NUM_POSES}<br>tier ${TIER_NAME} · phase ${S.phase} · mode ${S.mode}`;
+  const f = currentForm(), M = S.M;
+  $("dbg-game").innerHTML = `reach L ${S.ext.left.toFixed(2)} R ${S.ext.right.toFixed(2)} U ${S.ext.up.toFixed(2)} · shift L ${S.shift.left.toFixed(2)} R ${S.shift.right.toFixed(2)} (×shoulder)<br>` +
+    `jitter L ${body.jit.L.toFixed(3)} R ${body.jit.R.toFixed(3)} body ${body.jit.T.toFixed(3)}<br>` +
+    `speed L ${body.vel.L.toFixed(2)} R ${body.vel.R.toFixed(2)} body ${body.vel.T.toFixed(2)} sw/s<br>` +
+    (S.phase === "play" && f ? `form ${f.name} u ${S.u.toFixed(2)} · light speed ${(S.rate * 100).toFixed(0)}%<br>` +
+      `follow ${M.t ? (M.acc / M.t).toFixed(2) : "-"} · smooth ${M.smoothT ? (M.smooth / M.smoothT).toFixed(2) : "-"} · flow ${M.run ? (M.nominal / M.run).toFixed(2) : "-"}` : "");
+}
+function bindDebug() {
+  const mc = $("dbg-mincut"), be = $("dbg-beta"), sp = $("dbg-speed"), tl = $("dbg-tol");
+  mc.value = FILTER_PARAMS.minCutoff; be.value = FILTER_PARAMS.beta;
+  const sync = () => { FILTER_PARAMS.minCutoff = +mc.value; FILTER_PARAMS.beta = +be.value; $("dbg-mincut-v").textContent = (+mc.value).toFixed(2); $("dbg-beta-v").textContent = (+be.value).toFixed(3); };
+  mc.oninput = be.oninput = sync; sync();
+  const syncGame = (fromCfg) => {
+    if (fromCfg) { sp.value = CFG.orbit_speed_deg_per_sec; tl.value = CFG.tracking_tolerance_px; }
+    else { CFG.orbit_speed_deg_per_sec = +sp.value; CFG.lift_cycle_ms = Math.round(280000 / +sp.value); CFG.tracking_tolerance_px = +tl.value; }
+    $("dbg-speed-v").textContent = sp.value; $("dbg-tol-v").textContent = tl.value;
+  };
+  sp.oninput = tl.oninput = () => syncGame(false); syncGame(true);
+  bindDebug.syncGame = syncGame;
+  $("dbg-filter").onchange = (e) => { FILTER_PARAMS.enabled = e.target.checked; };
+  $("dbg-raw").onchange = (e) => { dbg.raw = e.target.checked; };
+  $("dbg-skel").onchange = (e) => { dbg.skel = e.target.checked; };
+  $("dbg-cam").onchange = (e) => { video.classList.toggle("hidden", !e.target.checked); };
+  $("dbg-music").onchange = (e) => { musicOn = e.target.checked; };
+  $("dbg-voice").onchange = (e) => { voiceOn = e.target.checked; if (!voiceOn) try { speechSynthesis.cancel(); } catch (_) {} };
+  // V3.2: the debug panel exists only when the page is opened with ?debug=1 (for testing). Off on the live site.
+  if (params.get("debug") !== "1") { $("gear").remove(); $("debug").remove(); return; }
+  $("gear").style.display = "block";
+  const toggle = () => { $("debug").classList.toggle("hidden"); updateDebug(); };
+  $("gear").onclick = toggle;
+  window.addEventListener("keydown", (e) => { if (e.key === "d" || e.key === "D") toggle(); });
+  // panel starts closed so it never covers the start buttons; press D or ⚙ to open it
+}
+
+/* ---------- Boot ---------- */
+let muted=false,token=0,pausedAt=0
+function release(){
+ token++;video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;
+ video.classList.add("hidden");body.ok=false;body.lm=null;KEYS.forEach(resetPoint)
+}
+function home(){
+ release();stopEffects();window.speechSynthesis?.cancel();$("rest").classList.add("hidden");goPhase("intro");show("intro");banner("");S.anchor=null;leaves=[]
+}
+function choose(mode){
+ S.mode=mode;$("sit").setAttribute("aria-pressed",mode==="seated");$("stand").setAttribute("aria-pressed",mode==="standing")
+}
+$("sit").onclick=()=>choose("seated");$("stand").onclick=()=>choose("standing")
+function begin(mouseMode,again=false){
+ unlockAudio(); MOUSE=mouseMode;
+ if(!again&&S.mode==="standing"&&!MOUSE){goPhase("safety");return}
+ if(MOUSE){S.ext={left:2.2,right:2.2,up:2.2};S.shift={left:.6,right:.6};goPhase("countdown");return}
+ boot(again)
+}
+// V3.3: say exactly what went wrong, so it can be fixed instead of guessed.
+function cameraProblem(e, stage) {
+  const n = (e && e.name) || "", tech = `(${stage}: ${n || "Error"}${e && e.message ? " · " + String(e.message).slice(0, 120) : ""})`;
+  if (stage === "camera") {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+      return ["This page can't use the camera", "Open playrealm.com in a current version of Chrome or Edge. Previews and browsers built into other apps can block the camera. You can also play with your mouse or touch.", tech];
+    if (n === "NotAllowedError" || n === "PermissionDeniedError" || n === "SecurityError")
+      return ["Camera permission is blocked", "Click the camera icon at the right end of the address bar, choose Allow, then reload. On Windows also check Settings › Privacy & security › Camera: camera access and \u201cLet desktop apps access your camera\u201d must be on.", tech];
+    if (n === "NotReadableError" || n === "TrackStartError" || n === "AbortError")
+      return ["The camera is busy", "Another program or tab is using it (Zoom, Teams, the Camera app, or another game tab). Close it, then try again.", tech];
+    if (n === "NotFoundError" || n === "DevicesNotFoundError" || n === "OverconstrainedError")
+      return ["No camera found", "Plug in or turn on a webcam, then try again.", tech];
+    return ["The camera couldn't start", "Reload the page and try again.", tech];
+  }
+  if (FROM_FILE)
+    return ["The motion helper couldn't load", "When the game is opened by double-click it downloads the motion helper from the internet. Please check your internet connection and try again, or use the local server address http://127.0.0.1:8000/ (works offline).", tech];
+  return ["The motion helper couldn't load", "Please check your internet connection, reload the page and try again. You can also play with your mouse or touch.", tech];
+}
+async function boot(again){
+ const id=++token;goPhase("loading");show("loading")
+ $("loading-text").textContent="Getting your camera ready…";$("loading-sub").textContent="Please allow camera access when asked."
+ let stage="camera"
+ try{
+ if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Object.assign(new Error("camera API not available here"),{name:"InsecureContext"})
+ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false})
+ if(id!==token){stream.getTracks().forEach(t=>t.stop());return}
+ video.srcObject=stream;await video.play().catch(()=>{});if(id!==token)return
+ stage="motion helper";prepare()
+ $("loading-sub").textContent=FROM_FILE?"Downloading the motion helper from the internet…":"Preparing hand tracking…"
+ if(!pose.landmarker)await pose.init(NUM_POSES,video,t=>{if(id===token)$("loading-sub").textContent=t})
+ if(id!==token)return
+ pose.lastVideoTime=-1;stream.getVideoTracks()[0].onended=()=>{if(id===token)home()}
+ goPhase(again?"countdown":"align")
+ }catch(e){
+ if(id!==token)return
+ console.error("[PlayRealm] start failed at", stage, e)
+ if(stage!=="camera"){preload=null;visionMod=null}   // allow a clean retry
+ release();stopEffects()
+ const [title,help,tech]=cameraProblem(e,stage)
+ $("loading-text").textContent=title;$("loading-sub").innerHTML=""
+ const a=document.createElement("span");a.textContent=help;const b=document.createElement("div");b.className="small";b.style.marginTop="10px";b.style.opacity=".7";b.textContent=tech
+ $("loading-sub").append(a,b)
+ }
+}
+$("fallback").onclick=()=>{release();begin(true)}
+$("back").onclick=$("leave").onclick=$("switch").onclick=$("btn-mode").onclick=home
+$("btn-start").onclick=()=>begin(false)
+$("btn-mouse").onclick=()=>begin(true)
+$("btn-safe-ok").onclick=()=>boot(false)
+$("btn-safe-seated").onclick=()=>{choose("seated");boot(false)}
+$("btn-again").onclick=()=>begin(MOUSE,true)
+$("skip").onclick=()=>{S.ext={left:1.35,right:1.35,up:1.25};S.shift={left:.25,right:.25};goPhase("countdown")}
+function pause(){
+ if(S.phase!=="play")return
+ pausedAt=performance.now();goPhase("rest");banner("");stopEffects();window.speechSynthesis?.cancel();$("rest").classList.remove("hidden")
+}
+function unpause(end){
+ const elapsed=performance.now()-pausedAt;S.started+=elapsed;S.subStart+=elapsed;S.lastPos={};lastPlay=0;$("rest").classList.add("hidden")
+ if(end){finishSession();return}
+ S.phase="play";$("hud").classList.remove("hidden");unlockAudio();reanchor(currentForm());updateHud()
+}
+$("btn-finish").onclick=pause;$("resume").onclick=()=>unpause(false);$("end").onclick=()=>unpause(true)
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()})
+window.addEventListener("pagehide",home)
+window.addEventListener("keydown",e=>{if(e.key==="Escape")pause()})
+window.addEventListener("resize",()=>{if(S.phase==="play")pause()})
+$("sound").onclick=$("quiet").onclick=()=>{
+ muted=!muted;voiceOn=!muted
+ gameAudio.set(!muted);if(muted)window.speechSynthesis?.cancel()
+ $("sound").querySelector("span").textContent=muted?"Sound off":"Sound on"
+ $("quiet").textContent=muted?"Turn on sound":"Mute sound"
+}
+$("testAudio").onclick=()=>{if(muted)$("sound").click();else gameAudio.ping()}
+$("full").hidden=!document.fullscreenEnabled
+$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+if (params.get("debug") === "1") window.__tcf = { S, currentForm, targetsAt };   // test hook (debug only)
+bindDebug();
+requestAnimationFrame(loop);
+
+// Website only: seated or standing, chosen on the PlayRealm home page
+if (params.get("pose") === "standing") choose("standing");
+</script>
+</body>
+</html>
